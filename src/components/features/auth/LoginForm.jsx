@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, Mail, Palette, Check, X, AlertCircle, Lock, ArrowRight, UserPlus, LogIn } from 'lucide-react';
-import { Modal } from './Modal';
+import { User, Mail, Palette, Lock, ArrowRight, UserPlus, LogIn } from 'lucide-react';
+import { Modal } from '../../ui/common/Modal';
+import { cn, getInputClass, getButtonClass } from '../../../utils/classNames';
+import { validateEmail } from '../../../utils/validation';
+import { LIMITS } from '../../../utils/constants';
 
 const COLOR_OPTIONS = [
   { value: '#FF6B6B', label: '热情红', gradient: 'from-red-400 to-red-600' },
@@ -17,7 +20,7 @@ const COLOR_OPTIONS = [
   { value: '#BAE1FF', label: '冰川蓝', gradient: 'from-sky-300 to-sky-500' },
 ];
 
-const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
 
 export const LoginForm = ({
   username, setUsername,
@@ -56,9 +59,9 @@ export const LoginForm = ({
       if (!identifier.trim() || !password) return setModalConfig({ isOpen: true, title: '提示', message: '请输入账号和密码', type: 'warning' });
       handleLogin(identifier, password);
     } else {
-      if (!username.trim() || username.length < 2) return setModalConfig({ isOpen: true, title: '提示', message: '昵称至少2个字符', type: 'warning' });
+      if (!username.trim() || username.length < LIMITS.MIN_USERNAME_LENGTH) return setModalConfig({ isOpen: true, title: '提示', message: `昵称至少${LIMITS.MIN_USERNAME_LENGTH}个字符`, type: 'warning' });
       if (!validateEmail(email)) return setModalConfig({ isOpen: true, title: '提示', message: '请输入有效的邮箱', type: 'warning' });
-      if (!password || password.length < 4) return setModalConfig({ isOpen: true, title: '提示', message: '密码至少4位', type: 'warning' });
+      if (!password || password.length < LIMITS.MIN_PASSWORD_LENGTH) return setModalConfig({ isOpen: true, title: '提示', message: `密码至少${LIMITS.MIN_PASSWORD_LENGTH}位`, type: 'warning' });
       handleRegister(username, email, password);
     }
   };
@@ -109,7 +112,7 @@ export const LoginForm = ({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="请输入昵称或邮箱"
-                    className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl focus:outline-none focus:border-white/40 transition-all"
+                    className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
                   />
                 </div>
               </div>
@@ -125,7 +128,8 @@ export const LoginForm = ({
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="您的炫酷称呼"
-                    className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl focus:outline-none focus:border-white/40 transition-all"
+                    className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
+                    maxLength={LIMITS.MAX_WISH_LENGTH} // Using a generic limit or adding a specific one later
                   />
                 </div>
               </div>
@@ -138,7 +142,7 @@ export const LoginForm = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="example@mail.com"
-                    className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl focus:outline-none focus:border-white/40 transition-all"
+                    className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
                   />
                 </div>
               </div>
@@ -149,7 +153,7 @@ export const LoginForm = ({
                   <button
                     type="button"
                     onClick={() => setShowColorPicker(!showColorPicker)}
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-between hover:bg-white/10 transition-all"
+                    className={cn(getInputClass({ fullWidth: true }), 'flex items-center justify-between hover:bg-white/10')}
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-6 h-6 rounded-full border border-white/40" style={{ backgroundColor: userColor }} />
@@ -186,14 +190,14 @@ export const LoginForm = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl focus:outline-none focus:border-white/40 transition-all"
+                className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full bg-white text-black py-5 rounded-[1.5rem] font-black text-lg flex items-center justify-center gap-3 hover:bg-white/90 active:scale-[0.98] transition-all shadow-xl hover:shadow-white/10"
+            className={cn(getButtonClass({ fullWidth: true, size: 'lg' }), 'bg-white text-black hover:bg-white/90 shadow-xl hover:shadow-white/10')}
           >
             {mode === 'login' ? '立即进入' : '完成注册'}
             <ArrowRight className="w-6 h-6" />

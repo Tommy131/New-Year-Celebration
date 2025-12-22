@@ -1,6 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, Send, Sparkles, ShieldCheck, UserX, Crown, VolumeX, Volume2 } from 'lucide-react';
-import { formatDateTime } from '../utils/time';
+import { MessageCircle, Send, UserX, VolumeX, Volume2 } from 'lucide-react';
+import { formatDateTime } from '../../../utils/time';
+import { ROLES, GAME_STATE } from '../../../utils/constants';
+import { isAdmin as checkIsAdmin, isRoot as checkIsRoot, canBanUser as checkCanBanUser } from '../../../utils/permissions';
+import { getUserStatus as getStatus, getMessageUserStatus } from '../../../utils/userStatus';
+import { getMessageContainerClass, cn } from '../../../utils/classNames';
+import { RoleBadge, Button } from '../../ui/common';
 
 export const ChatRoom = ({
   currentUser,
@@ -20,9 +25,9 @@ export const ChatRoom = ({
   const [banDuration, setBanDuration] = useState(24);
   const messagesEndRef = useRef(null);
 
-  // 实时计算管理员权限
-  const isAdmin = userRole === 'admin' || userRole === 'root';
-  const isRoot = userRole === 'root';
+  // 使用权限工具函数检查管理员权限
+  const isAdmin = checkIsAdmin(userRole);
+  const isRoot = checkIsRoot(userRole);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -37,7 +42,7 @@ export const ChatRoom = ({
   }, [isAdmin, banModal.show]);
 
   // Check if user can send messages during game
-  const isGameActive = gameState?.state === 'PLAYING';
+  const isGameActive = gameState?.state === GAME_STATE.PLAYING;
   const isMyTurn = gameState?.currentTurn === currentUser;
   const canSendMessage = !isGameActive || isMyTurn;
 
@@ -84,38 +89,17 @@ export const ChatRoom = ({
     setMuteModal({ show: false, userUuid: '', username: '', isMuted: false });
   };
 
-  // 获取用户的实时角色
+  // 获取用户的实时角色（使用工具函数）
   const getUserRole = (msg) => {
-    const realTimeData = userRolesMap && msg.user_uuid ? userRolesMap[msg.user_uuid] : null;
-    if (realTimeData) {
-      if (typeof realTimeData === 'object') return realTimeData.role;
-      return realTimeData;
-    }
-    return msg.role || 'user';
+    const status = getMessageUserStatus(msg, userRolesMap);
+    return status.role;
   };
 
-  // 获取用户的实时禁言/封禁状态
-  const getUserStatus = (msg) => {
-    if (!userRolesMap || !msg.user_uuid) return { isMuted: false, isBanned: false };
-    const data = userRolesMap[msg.user_uuid];
-    if (!data || typeof data !== 'object') return { isMuted: false, isBanned: false };
-    return {
-      isMuted: !!data.is_muted,
-      isBanned: !!data.is_banned
-    };
-  };
-
-  // 判断是否可以封禁某用户
+  // 判断是否可以封禁某用户（使用工具函数）
   const canBanUser = (msg) => {
-    if (!isAdmin) return false;
     if (!msg.user_uuid) return false;
-    if (msg.user === currentUser) return false;
-
     const targetRole = getUserRole(msg);
-    if (targetRole === 'root') return false;
-    if (!isRoot && targetRole === 'admin') return false;
-
-    return true;
+    return checkCanBanUser(userRole, targetRole, currentUser, msg.user);
   };
 
   return (
@@ -130,7 +114,7 @@ export const ChatRoom = ({
       </div>
 
       {/* 消息列表 */}
-      <div className={`flex-1 min-h-0 overflow-y-auto mb-3 chat-scrollbar ${messages.length > 0 ? 'space-y-2' : ''}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto mb-3 chat-scrollbar space-x-2 ${messages.length > 0 ? 'space-y-2' : ''}`}>
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/50">
             <MessageCircle className="w-12 h-12 mb-2 opacity-30" />
@@ -138,46 +122,19 @@ export const ChatRoom = ({
           </div>
         ) : (
           messages.map((msg, idx) => {
-            // 使用实时权限
-            const currentRole = getUserRole(msg);
-            const isMsgRoot = currentRole === 'root';
-            const isMsgAdmin = currentRole === 'admin' || currentRole === 'root';
+            // 获取消息用户的角色和状态
+            const messageUserStatus = getMessageUserStatus(msg, userRolesMap);
+            const { role: currentRole, isMuted, isBanned } = messageUserStatus;
             const showBanButton = canBanUser(msg);
 
             return (
               <div
                 key={msg.id || idx}
-                className={`backdrop-blur-sm rounded-lg p-2 shadow-sm border relative group transition-all duration-300 ${(() => {
-                  const status = getUserStatus(msg);
-                  if (status.isBanned || status.isMuted) {
-                    return 'bg-white/5 border-white/5 opacity-50 grayscale-[0.8] scale-[0.98] origin-left';
-                  }
-                  return isMsgRoot
-                    ? 'bg-gradient-to-r from-yellow-500/30 via-orange-500/30 to-yellow-500/30 border-yellow-400/50 ring-1 ring-yellow-400/20'
-                    : isMsgAdmin
-                      ? 'bg-gradient-to-br from-blue-500/30 to-purple-500/30 border-white/20'
-                      : 'bg-white/5 border-white/10 hover:bg-white/10';
-                })()}`}
+                className={getMessageContainerClass({ role: currentRole, isMuted, isBanned })}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  {/* 实时权限徽章 */}
-                  {isMsgRoot ? (
-                    <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-400 to-orange-500 px-1.5 py-0.5 rounded shadow-[0_0_10px_rgba(251,191,36,0.5)]">
-                      <Crown className="w-3 h-3 text-white" />
-                      <span className="text-[10px] text-white font-black uppercase tracking-tighter">
-                        ROOT
-                      </span>
-                    </div>
-                  ) : isMsgAdmin ? (
-                    <div className="flex items-center gap-1 bg-blue-500 px-1.5 py-0.5 rounded">
-                      <ShieldCheck className="w-3 h-3 text-white" />
-                      <span className="text-[10px] text-white font-bold uppercase tracking-wider">
-                        ADMIN
-                      </span>
-                    </div>
-                  ) : (
-                    <Sparkles className="w-3 h-3 text-blue-300" />
-                  )}
+                  {/* 使用统一的角色徽章组件 */}
+                  {currentRole !== ROLES.USER && <RoleBadge role={currentRole} size="default" />}
 
                   {/* 禁言状态标识 */}
                   {userRolesMap[msg.user_uuid]?.is_muted && (
@@ -188,9 +145,17 @@ export const ChatRoom = ({
                   )}
 
                   <span
-                    className={`font-semibold text-sm transition-all duration-300 ${isMsgRoot ? 'text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]' : ''
-                      }`}
-                    style={{ color: isMsgRoot ? undefined : isMsgAdmin ? '#FBBF24' : msg.color }}
+                    className={cn(
+                      "font-semibold text-sm transition-all duration-300",
+                      currentRole === ROLES.ROOT && "text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]"
+                    )}
+                    style={{
+                      color: currentRole === ROLES.ROOT
+                        ? undefined
+                        : currentRole === ROLES.ADMIN
+                          ? '#FBBF24'
+                          : msg.color
+                    }}
                   >
                     {msg.user} {msg.user === currentUser ? '(我)' : ''}
                   </span>
@@ -219,7 +184,7 @@ export const ChatRoom = ({
                     <span className="text-[10px] text-white/30 ml-auto whitespace-nowrap">{msg.timezone}</span>
                   )}
                 </div>
-                <p className={`text-white text-sm leading-relaxed whitespace-pre-wrap break-words ${isMsgRoot ? 'font-medium' : ''}`}>
+                <p className={cn("text-white text-sm leading-relaxed whitespace-pre-wrap break-words", currentRole === ROLES.ROOT && "font-medium")}>
                   {msg.text}
                 </p>
                 <div className="absolute bottom-1 right-2 text-[10px] text-white/30">
@@ -262,17 +227,20 @@ export const ChatRoom = ({
             maxLength={200}
           />
         </div>
-        <button
+        <Button
           onClick={handleSend}
           disabled={!message.trim() || !canSendMessage}
-          className={`px-3 rounded-lg transition text-sm font-medium flex items-center gap-1 ${message.trim() && canSendMessage
-            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
-            : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
-            }`}
+          size="sm"
+          className={cn(
+            "flex items-center gap-1.5 px-4",
+            message.trim() && canSendMessage
+              ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg'
+              : 'bg-gray-500/30 text-white/30'
+          )}
         >
           <Send className="w-4 h-4" />
-          发送
-        </button>
+          <span>发送</span>
+        </Button>
       </div>
 
       {/* Mute Modal */}

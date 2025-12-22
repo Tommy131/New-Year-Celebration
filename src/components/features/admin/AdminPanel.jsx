@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
 import { ShieldAlert, Users, Ban, Trash2, UserPlus, X, RefreshCw, Clock, History, Globe, ArrowUpDown, Gamepad2, Swords, Search } from 'lucide-react';
+import { ROLES } from '../../../utils/constants';
+import { isRoot as checkIsRoot } from '../../../utils/permissions';
+import { categorizeUsersByStatus } from '../../../utils/userStatus';
+import { RoleBadge, StatusIndicator } from '../../ui/common';
+import { ConnectionStatus } from '../../ui/common/ConnectionStatus';
 
 export const AdminPanel = ({ role, currentUser, profanityList, userList, adminActions, onClose, gameState }) => {
     const [activeTab, setActiveTab] = useState('users');
@@ -16,14 +21,16 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
         assemblyTimeout: gameState?.assemblyTimeout || 60
     });
 
-    const isRoot = role === 'root';
-    const bannedUsers = userList.filter(u => Number(u.is_banned) === 1 || u.is_banned === true);
-    const mutedUsers = userList.filter(u => Number(u.is_muted) === 1 || u.is_muted === true);
+    // 使用权限工具检查Root权限
+    const isRoot = checkIsRoot(role);
+
+    // 使用状态工具分类用户
+    const { banned: bannedUsers, muted: mutedUsers } = categorizeUsersByStatus(userList);
 
     // Sorting logic
     const sortedUserList = [...userList].sort((a, b) => {
-        if (a.role === 'root' && b.role !== 'root') return -1;
-        if (b.role === 'root' && a.role !== 'root') return 1;
+        if (a.role === ROLES.ROOT && b.role !== ROLES.ROOT) return -1;
+        if (b.role === ROLES.ROOT && a.role !== ROLES.ROOT) return 1;
         const dateA = new Date(a.created_at || 0);
         const dateB = new Date(b.created_at || 0);
         return sortByDateDesc ? dateB - dateA : dateA - dateB;
@@ -37,6 +44,7 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                     <div className="flex items-center gap-2">
                         <ShieldAlert className="text-yellow-500 w-6 h-6" />
                         <h2 className="text-xl font-bold text-white">管理控制台 <span className="text-xs font-normal text-white/40 ml-2">({role.toUpperCase()})</span></h2>
+                        <ConnectionStatus />
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full text-white/60 transition">
                         <X className="w-6 h-6" />
@@ -88,8 +96,8 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                                     <div className="col-span-2">
                                         <div className="text-sm font-bold text-white flex items-center gap-2">
                                             {user.username}
-                                            {user.role === 'root' && <span className="text-[8px] bg-yellow-500 text-black px-1 rounded font-black">ROOT</span>}
-                                            {user.role === 'admin' && <span className="text-[8px] bg-blue-500 text-white px-1 rounded font-black">ADMIN</span>}
+                                            {/* 使用统一的角色徽章组件 */}
+                                            <RoleBadge role={user.role || ROLES.USER} size="sm" />
                                         </div>
                                         <div className="text-[9px] text-white/20 font-mono mt-0.5 truncate pr-4">{user.uuid}</div>
                                     </div>
@@ -98,18 +106,14 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                                         {isRoot && user.ip && <div className="text-[10px] text-blue-400 font-mono flex items-center gap-1"><Globe className="w-2.5 h-2.5" /> {user.ip}</div>}
                                     </div>
                                     <div>
-                                        <div className="flex flex-col gap-1 text-[10px] font-bold">
-                                            {user.is_banned ? (
-                                                <span className="text-red-500 px-1.5 py-0.5 bg-red-500/10 rounded w-fit border border-red-500/20">已封印</span>
-                                            ) : user.is_muted ? (
-                                                <span className="text-orange-500 px-1.5 py-0.5 bg-orange-500/10 rounded w-fit animate-pulse border border-orange-500/20">禁言中</span>
-                                            ) : (
-                                                <span className="text-green-500/80 px-1.5 py-0.5 bg-green-500/10 rounded w-fit border border-green-500/20">正常</span>
-                                            )}
-                                        </div>
+                                        {/* 使用状态指示器组件 */}
+                                        <StatusIndicator
+                                            status={user.is_banned ? 'banned' : user.is_muted ? 'muted' : 'online'}
+                                            label={user.is_banned ? '已封印' : user.is_muted ? '禁言中' : '正常'}
+                                        />
                                     </div>
                                     <div className="col-span-3 flex justify-end gap-2">
-                                        {user.role !== 'root' && (
+                                        {user.role !== ROLES.ROOT && (
                                             <>
                                                 {user.is_muted ? (
                                                     <button onClick={() => adminActions.unmuteUser(user.uuid)} className="p-2 rounded-lg bg-green-600/10 text-green-500 hover:bg-green-600 hover:text-white transition-all shadow-lg" title="解除禁言">
@@ -124,11 +128,11 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                                                 {!user.is_banned && (
                                                     <button
                                                         onClick={() => adminActions.banUser(user.uuid, '违反社区准则', 24)}
-                                                        className={`p-2 rounded-lg transition-all ${(user.role === 'admin' && role !== 'root') || user.username === currentUser
+                                                        className={`p-2 rounded-lg transition-all ${(user.role === ROLES.ADMIN && role !== ROLES.ROOT) || user.username === currentUser
                                                             ? 'opacity-20 cursor-not-allowed bg-white/5 text-white/20'
                                                             : 'bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white shadow-lg'
                                                             }`}
-                                                        disabled={(user.role === 'admin' && role !== 'root') || user.username === currentUser}
+                                                        disabled={(user.role === ROLES.ADMIN && role !== ROLES.ROOT) || user.username === currentUser}
                                                         title="封禁"
                                                     >
                                                         <Ban className="w-4 h-4" />
@@ -137,8 +141,8 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
 
                                                 {isRoot && user.username !== currentUser && (
                                                     <button
-                                                        onClick={() => adminActions.assignRole(user.uuid, user.role === 'admin' ? 'user' : 'admin')}
-                                                        className={`p-2 rounded-lg transition-all ${user.role === 'admin' ? 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600 hover:text-white' : 'bg-cyan-600/10 text-cyan-500 hover:bg-cyan-600 hover:text-white'} shadow-lg`}
+                                                        onClick={() => adminActions.assignRole(user.uuid, user.role === ROLES.ADMIN ? ROLES.USER : ROLES.ADMIN)}
+                                                        className={`p-2 rounded-lg transition-all ${user.role === ROLES.ADMIN ? 'bg-indigo-600/10 text-indigo-500 hover:bg-indigo-600 hover:text-white' : 'bg-cyan-600/10 text-cyan-500 hover:bg-cyan-600 hover:text-white'} shadow-lg`}
                                                         title="变更职权"
                                                     >
                                                         <UserPlus className="w-4 h-4" />

@@ -1,19 +1,20 @@
 import { useState, useEffect } from 'react';
-import { LoginForm } from './components/LoginForm';
-import { Header } from './components/Header';
-import { FlipClock } from './components/FlipClock';
-import { Countdown } from './components/Countdown';
-import { Danmaku } from './components/Danmaku';
-import { ChatRoom } from './components/ChatRoom';
-import { WishWall } from './components/WishWall';
-import { Fireworks } from './components/Fireworks';
-import { TestPanel } from './components/TestPanel';
-import { AdminPanel } from './components/AdminPanel';
-import { Stars } from './components/Stars';
-import { WishEffect } from './components/WishEffect';
-import { Modal } from './components/Modal';
-import { NewYearEffect } from './components/NewYearEffect';
-import { IdiomGame } from './components/IdiomGame';
+import { LoginForm } from './components/features/auth/LoginForm';
+import { Header } from './components/layouts/Header';
+import { FlipClock } from './components/ui/clock/FlipClock';
+import { Countdown } from './components/ui/clock/Countdown';
+import { Danmaku } from './components/features/chat/Danmaku';
+import { ChatRoom } from './components/features/chat/ChatRoom';
+import { WishWall } from './components/features/wish/WishWall';
+import { Fireworks } from './components/ui/effects/Fireworks';
+import { TestPanel } from './components/features/admin/TestPanel';
+import { AdminPanel } from './components/features/admin/AdminPanel';
+import { Stars } from './components/ui/effects/Stars';
+import { WishEffect } from './components/features/wish/WishEffect';
+import { Modal } from './components/ui/common/Modal';
+import { NewYearEffect } from './components/ui/effects/NewYearEffect';
+import { IdiomGame } from './components/features/game/IdiomGame';
+import { ForceLogoutHandler } from './components/features/auth/ForceLogoutHandler';
 import { useAuth } from './hooks/useAuth';
 import { useTime } from './hooks/useTime';
 import { useMessages } from './hooks/useMessages';
@@ -21,6 +22,8 @@ import { useWishes } from './hooks/useWishes';
 import { useGame } from './hooks/useGame';
 import { useOnlineCount } from './hooks/useOnlineCount';
 import { getSkyGradient, isNightTime } from './utils/time';
+import { ROLES, GAME_STATE } from './utils/constants';
+import { isAdmin as checkIsAdmin } from './utils/permissions';
 import { ShieldAlert, Settings, Plus, X as CloseIcon, Swords, Gamepad2 } from 'lucide-react';
 import './styles/animations.css';
 
@@ -98,7 +101,7 @@ const App = () => {
 
   // Effect to handle role changes
   useEffect(() => {
-    if (role !== 'admin' && role !== 'root') {
+    if (!checkIsAdmin(role)) {
       setShowAdminPanel(false);
     }
   }, [role]);
@@ -116,8 +119,8 @@ const App = () => {
         if (data.username === username) {
           setNotification({
             title: '权限变更',
-            message: `您的权限已变更为: ${data.newRole === 'root' ? 'ROOT' : data.newRole === 'admin' ? '管理员' : '普通用户'}`,
-            type: data.newRole === 'user' ? 'warning' : 'success'
+            message: `您的权限已变更为: ${data.newRole === ROLES.ROOT ? 'ROOT' : data.newRole === ROLES.ADMIN ? '管理员' : '普通用户'}`,
+            type: data.newRole === ROLES.USER ? 'warning' : 'success'
           });
         }
       }
@@ -147,7 +150,7 @@ const App = () => {
 
   const handleSendMessage = (message) => {
     // If game is playing, and it's my turn, handle game submission
-    if (game.gameState.state === 'PLAYING' && game.gameState.currentTurn === username) {
+    if (game.gameState.state === GAME_STATE.PLAYING && game.gameState.currentTurn === username) {
       if (message.length === 4) {
         game.submitIdiom(message);
       }
@@ -160,7 +163,7 @@ const App = () => {
     return success;
   };
 
-  const isAdmin = role === 'admin' || role === 'root';
+  const isAdmin = checkIsAdmin(role);
 
   return (
     <>
@@ -191,6 +194,7 @@ const App = () => {
         />
       ) : (
         <div className="min-h-screen relative overflow-hidden flex flex-col">
+          <ForceLogoutHandler onLogout={handleLogout} />
           {/* Backgrounds */}
           <div className="fixed inset-0" style={{ background: gradients.current, zIndex: 0, opacity: isTransitioning ? 0 : 1 }} />
           <div className="fixed inset-0" style={{ background: gradients.next, zIndex: 1, opacity: isTransitioning ? 1 : 0, pointerEvents: 'none', transition: 'opacity 2s ease-in-out' }} />
@@ -231,7 +235,7 @@ const App = () => {
               <div className="flex flex-col items-end gap-3 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-300">
 
                 {/* Game Initiation */}
-                {game.gameState.state === 'IDLE' && (
+                {game.gameState.state === GAME_STATE.IDLE && (
                   <div className="flex items-center gap-3 group">
                     <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">发起成语接龙</span>
                     <button

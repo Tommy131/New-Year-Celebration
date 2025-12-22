@@ -1,9 +1,13 @@
 import React from 'react';
-import { Users, Globe, LogOut, Shield, ShieldCheck, User as UserIcon } from 'lucide-react';
-import { Modal } from './Modal';
+import { Users, Globe, LogOut, User as UserIcon } from 'lucide-react';
+import { Modal, RoleBadge } from '../ui/common';
+import { TIMEZONES } from '../../utils/constants';
 
 export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlineUsers = [], onLogout, userRole }) => {
   const [showOnlineModal, setShowOnlineModal] = React.useState(false);
+
+  const timezoneLabel = displayTimezone === TIMEZONES.LOCAL ? '本地时区' : '北京时区';
+  const nextTimezone = displayTimezone === TIMEZONES.LOCAL ? 'beijing' : TIMEZONES.LOCAL;
 
   return (
     <>
@@ -16,11 +20,11 @@ export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlin
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
             <button
-              onClick={() => setDisplayTimezone(prev => prev === 'local' ? 'beijing' : 'local')}
+              onClick={() => setDisplayTimezone(nextTimezone)}
               className="flex items-center gap-1.5 md:gap-2 bg-white/10 hover:bg-white/20 px-3 py-1.5 md:px-4 md:py-2 rounded-xl transition-all border border-white/5 hover:border-white/20 active:scale-95 text-xs md:text-sm font-medium"
             >
               <Globe className="w-4 h-4 md:w-5 md:h-5 text-blue-400" />
-              <span>{displayTimezone === 'local' ? '本地时区' : '北京时区'}</span>
+              <span>{timezoneLabel}</span>
             </button>
 
             <div
@@ -58,24 +62,8 @@ export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlin
                   <div className="flex items-center gap-3">
                     <UserIcon className="w-4 h-4 text-white/40" />
                     <span className="font-bold text-white">{user.username}</span>
-                    {user.role === 'root' && (
-                      <div className="flex items-center gap-1 bg-yellow-500/20 px-1.5 py-0.5 rounded border border-yellow-500/30">
-                        <ShieldCheck className="w-3 h-3 text-yellow-500" />
-                        <span className="text-[9px] text-yellow-500 font-bold uppercase">Root</span>
-                      </div>
-                    )}
-                    {user.role === 'admin' && (
-                      <div className="flex items-center gap-1 bg-blue-500/20 px-1.5 py-0.5 rounded border border-blue-500/30">
-                        <Shield className="w-3 h-3 text-blue-400" />
-                        <span className="text-[9px] text-blue-400 font-bold uppercase">Admin</span>
-                      </div>
-                    )}
-                    {(user.role === 'user' || !user.role) && (
-                      <div className="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded border border-white/10">
-                        <UserIcon className="w-3 h-3 text-white/40" />
-                        <span className="text-[9px] text-white/40 font-bold uppercase">User</span>
-                      </div>
-                    )}
+                    {/* 使用统一的角色徽章组件 */}
+                    <RoleBadge role={user.role || 'user'} size="sm" />
                   </div>
                   <div className="text-right flex flex-col items-end gap-1">
                     {user.ip && (

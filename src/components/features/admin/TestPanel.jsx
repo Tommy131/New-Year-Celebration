@@ -1,5 +1,6 @@
 import React from 'react';
 import { Settings, Sparkles, X, PartyPopper } from 'lucide-react';
+import { cn, getButtonClass } from '../../../utils/classNames';
 
 const TIME_PRESETS = {
   midnight: { label: '深夜 (0:00)', hour: 0, minute: 0, icon: '🌙' },
@@ -61,10 +62,12 @@ export const TestPanel = ({ onTimeChange, onTriggerFireworks, onTriggerNewYear, 
               <button
                 key={key}
                 onClick={() => handlePresetChange(key)}
-                className={`px-3 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 border ${currentPreset === key
-                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg'
-                  : 'bg-white/5 border-white/5 hover:bg-white/10 text-white/70'
-                  }`}
+                className={cn(
+                  'px-3 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 border',
+                  currentPreset === key
+                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg'
+                    : 'bg-white/5 border-white/5 hover:bg-white/10 text-white/70'
+                )}
               >
                 <span className="text-lg">{preset.icon}</span>
                 <span className="truncate">{preset.label.split(' ')[0]}</span>
@@ -77,7 +80,10 @@ export const TestPanel = ({ onTimeChange, onTriggerFireworks, onTriggerNewYear, 
         <div className="border-t border-white/10 pt-6 space-y-3">
           <button
             onClick={onTriggerFireworks}
-            className="w-full bg-gradient-to-r from-pink-500 to-orange-500 text-white py-3.5 rounded-2xl font-black hover:brightness-110 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 shadow-xl"
+            className={cn(
+              getButtonClass({ fullWidth: true }),
+              'bg-gradient-to-r from-pink-500 to-orange-500 text-white shadow-xl py-3.5'
+            )}
           >
             <Sparkles className="w-5 h-5" />
             立即燃放烟花 🎆
@@ -85,7 +91,10 @@ export const TestPanel = ({ onTimeChange, onTriggerFireworks, onTriggerNewYear, 
 
           <button
             onClick={onTriggerNewYear}
-            className="w-full bg-gradient-to-r from-red-600 via-orange-600 to-yellow-600 text-white py-3.5 rounded-2xl font-black hover:brightness-110 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 shadow-xl border border-yellow-400/30"
+            className={cn(
+              getButtonClass({ fullWidth: true }),
+              'bg-gradient-to-r from-red-600 via-orange-600 to-yellow-600 text-white shadow-xl py-3.5 border border-yellow-400/30'
+            )}
           >
             <PartyPopper className="w-5 h-5" />
             触发新年特效 🏮

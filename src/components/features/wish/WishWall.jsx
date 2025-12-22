@@ -1,6 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Heart, Sparkles, Lock, ShieldCheck, Crown } from 'lucide-react';
-import { formatDateTime } from '../utils/time';
+import { Heart, Sparkles, Lock } from 'lucide-react';
+import { formatDateTime } from '../../../utils/time';
+import { ROLES } from '../../../utils/constants';
+import { getMessageUserStatus } from '../../../utils/userStatus';
+import { getWishCardClass, cn } from '../../../utils/classNames';
+import { RoleBadge, Button } from '../../ui/common';
 
 export const WishWall = ({
   wishes,
@@ -24,16 +28,9 @@ export const WishWall = ({
     wishesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [wishes]);
 
-  // 获取用户的实时权限
-  const getUserRole = (wish) => {
-    // 优先使用实时权限映射
-    const realTimeData = userRolesMap && wish.user_uuid ? userRolesMap[wish.user_uuid] : null;
-    if (realTimeData) {
-      if (typeof realTimeData === 'object') return realTimeData.role;
-      return realTimeData;
-    }
-    // 降级使用愿望中的权限（可能过时）
-    return wish.role || 'user';
+  // 获取用户的实时角色
+  const getUserData = (wish) => {
+    return getMessageUserStatus(wish, userRolesMap);
   };
 
   const handleSend = () => {
@@ -60,7 +57,7 @@ export const WishWall = ({
         </span>
       </div>
 
-      <div className={`flex-1 min-h-0 overflow-y-auto mb-3 wish-scrollbar ${wishes.length > 0 ? 'space-y-4' : ''}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto mb-2 wish-scrollbar space-x-2 ${wishes.length > 0 ? 'space-y-4' : ''}`}>
         {wishes.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/30">
             <Sparkles className="w-12 h-12 mb-2 opacity-20" />
@@ -68,36 +65,19 @@ export const WishWall = ({
           </div>
         ) : (
           wishes.map((wish, idx) => {
-            // 使用实时权限
-            const currentRole = getUserRole(wish);
-            const isRoot = currentRole === 'root';
-            const isAdmin = currentRole === 'admin' || currentRole === 'root';
+            // 使用工具函数获取实时状态
+            const { role: currentRole, isMuted, isBanned } = getUserData(wish);
+            const isRoot = currentRole === ROLES.ROOT;
+            const isAdmin = currentRole === ROLES.ADMIN || currentRole === ROLES.ROOT;
 
             return (
               <div
                 key={wish.id || idx}
-                className={`backdrop-blur-md rounded-2xl p-3 shadow-xl border relative transition-all duration-300 ${isRoot
-                  ? 'bg-gradient-to-r from-yellow-500/20 via-pink-500/20 to-orange-500/20 border-yellow-400/50 ring-1 ring-yellow-400/20'
-                  : isAdmin
-                    ? 'bg-gradient-to-br from-purple-500/20 to-pink-500/20 border-purple-400/30'
-                    : 'bg-white/10 border-white/10 hover:bg-white/15'
-                  }`}
+                className={getWishCardClass({ role: currentRole, isMuted, isBanned })}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  {/* 实时权限徽章 */}
-                  {isRoot ? (
-                    <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-400 to-orange-500 px-2 py-0.5 rounded-full shadow-lg shadow-yellow-500/50">
-                      <Crown className="w-2.5 h-2.5 text-white animate-pulse" />
-                      <span className="text-[9px] text-white font-black tracking-tighter">PREMIUM</span>
-                    </div>
-                  ) : isAdmin ? (
-                    <div className="flex items-center gap-1 bg-purple-500/80 px-2 py-0.5 rounded-full shadow-md">
-                      <ShieldCheck className="w-2.5 h-2.5 text-white" />
-                      <span className="text-[9px] text-white font-bold tracking-tight">STAFF</span>
-                    </div>
-                  ) : (
-                    <div className="text-pink-300">✨</div>
-                  )}
+                  {/* 使用统一角色徽章 */}
+                  <RoleBadge role={currentRole} size="sm" />
 
                   <span
                     className={`font-bold text-sm transition-all duration-300 ${isRoot
@@ -167,15 +147,14 @@ export const WishWall = ({
             </div>
           )}
         </div>
-        <button
+        <Button
           onClick={handleSend}
           disabled={hasWished || !wishInput.trim()}
-          className={`px-5 rounded-xl transition-all duration-300 text-sm font-bold flex items-center gap-2 shadow-2xl ${hasWished
-            ? 'bg-white/5 text-white/20 cursor-not-allowed'
-            : wishInput.trim()
-              ? 'bg-gradient-to-r from-pink-500 to-rose-600 text-white hover:brightness-110 hover:shadow-pink-500/50 active:scale-95'
-              : 'bg-white/5 text-white/30 cursor-not-allowed'
-            }`}
+          variant={hasWished || !wishInput.trim() ? 'secondary' : 'primary'}
+          className={cn(
+            'px-5',
+            !hasWished && wishInput.trim() && 'bg-gradient-to-r from-pink-500 to-rose-600'
+          )}
         >
           {hasWished ? (
             <>
@@ -188,7 +167,7 @@ export const WishWall = ({
               <span>许愿</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       {/* 提示信息 */}

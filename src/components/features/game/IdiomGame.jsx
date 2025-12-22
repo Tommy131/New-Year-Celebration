@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Trophy, Timer, Swords, User, Send, Check, X, ShieldAlert } from 'lucide-react';
+import { GAME_STATE, VALIDATION } from '../../../utils/constants';
 
 export const IdiomGame = ({
     gameState,
@@ -21,7 +22,7 @@ export const IdiomGame = ({
     const [assemblyTimeLeft, setAssemblyTimeLeft] = useState(gameState.assemblyTimeout || 60);
 
     useEffect(() => {
-        if (gameState.state === 'PLAYING') {
+        if (gameState.state === GAME_STATE.PLAYING) {
             setTimeLeft(gameState.turnTime);
             const timer = setInterval(() => {
                 setTimeLeft(prev => (prev > 0 ? prev - 1 : 0));
@@ -41,8 +42,10 @@ export const IdiomGame = ({
     }, [invitation, gameState.assemblyTimeout]);
 
     const handleSend = () => {
-        if (idiomInput.trim().length === 4) {
-            onSubmit(idiomInput.trim());
+        // 使用常量验证成语长度
+        const idiom = idiomInput.trim();
+        if (VALIDATION.IDIOM_REGEX.test(idiom)) {
+            onSubmit(idiom);
             setIdiomInput('');
         }
     };
@@ -155,7 +158,7 @@ export const IdiomGame = ({
         );
     }
 
-    if (gameState.state === 'PLAYING') {
+    if (gameState.state === GAME_STATE.PLAYING) {
         return (
             <>
                 {/* Background Game Effect */}
