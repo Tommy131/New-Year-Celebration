@@ -1,0 +1,263 @@
+/* ==================== 基础弹幕动画 ==================== */
+
+/* 普通用户弹幕 */
+@keyframes danmaku-move-normal {
+  from {
+    transform: translateX(100vw);
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  98% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+.danmaku-move-normal {
+  animation: danmaku-move-normal 12s linear forwards;
+  transform: translateX(100vw); /* 初始位置在右侧外 */
+}
+
+/* VIP 弹幕（管理员） */
+@keyframes danmaku-move-vip {
+  from {
+    transform: translateX(100vw) scale(1);
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(50vw) scale(1.05);
+  }
+  98% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%) scale(1);
+    opacity: 0;
+  }
+}
+
+.danmaku-move-vip {
+  animation: danmaku-move-vip 14s ease-in-out forwards;
+  transform: translateX(100vw); /* 初始位置在右侧外 */
+}
+
+/* 高级弹幕（ROOT） */
+@keyframes danmaku-move-premium {
+  from {
+    transform: translateX(100vw) scale(1) rotate(0deg);
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  25% {
+    transform: translateX(75vw) scale(1.1) rotate(-1deg);
+  }
+  50% {
+    transform: translateX(50vw) scale(1.15) rotate(1deg);
+  }
+  75% {
+    transform: translateX(25vw) scale(1.1) rotate(-1deg);
+  }
+  98% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%) scale(1) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+.danmaku-move-premium {
+  animation: danmaku-move-premium 16s ease-in-out forwards;
+  transform: translateX(100vw); /* 初始位置在右侧外 */
+}
+
+/* ==================== ROOT 特效 ==================== */
+
+/* 发光脉冲 */
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.1);
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* 缓慢弹跳 */
+@keyframes bounce-slow {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-bounce-slow {
+  animation: bounce-slow 2s ease-in-out infinite;
+}
+
+/* 缓慢旋转 */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 4s linear infinite;
+}
+
+/* 粒子效果 */
+@keyframes particle-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(1);
+  }
+}
+
+.particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 1) 0%, rgba(251, 191, 36, 0) 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: particle-float 2s ease-out infinite;
+}
+
+.particle-1 {
+  --tx: -20px;
+  --ty: -20px;
+  top: 20%;
+  left: 10%;
+  animation-delay: 0s;
+}
+
+.particle-2 {
+  --tx: 30px;
+  --ty: -15px;
+  top: 50%;
+  left: 50%;
+  animation-delay: 0.7s;
+}
+
+.particle-3 {
+  --tx: -25px;
+  --ty: 20px;
+  top: 70%;
+  left: 80%;
+  animation-delay: 1.4s;
+}
+
+/* ==================== ADMIN 特效 ==================== */
+
+@keyframes pulse-slow {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* 光晕扩散 */
+@keyframes halo-expand {
+  0% {
+    box-shadow: 0 0 5px rgba(96, 165, 250, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(96, 165, 250, 0.6), 0 0 30px rgba(147, 51, 234, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 5px rgba(96, 165, 250, 0.4);
+  }
+}
+
+.danmaku-admin > div {
+  animation: halo-expand 3s ease-in-out infinite;
+}
+
+/* ==================== 响应式优化 ==================== */
+
+@media (max-width: 768px) {
+  .danmaku-root span,
+  .danmaku-admin span,
+  .danmaku-user span {
+    font-size: 0.9em;
+  }
+
+  .danmaku-root .w-5 {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .danmaku-admin .w-4 {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+/* ==================== 性能优化 ==================== */
+
+.danmaku-root,
+.danmaku-admin,
+.danmaku-user {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* 减少动画卡顿 */
+@media (prefers-reduced-motion: reduce) {
+  .danmaku-move-normal,
+  .danmaku-move-vip,
+  .danmaku-move-premium {
+    animation-duration: 8s;
+  }
+
+  .animate-pulse-glow,
+  .animate-bounce-slow,
+  .animate-spin-slow,
+  .particle {
+    animation: none;
+  }
+}
+
+/* ==================== 防止闪现 ==================== */
+.danmaku-move-normal,
+.danmaku-move-vip,
+.danmaku-move-premium {
+  /* 确保初始状态不可见 */
+  opacity: 0;
+}

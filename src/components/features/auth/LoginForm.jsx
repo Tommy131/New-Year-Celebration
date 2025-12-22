@@ -30,6 +30,7 @@ export const LoginForm = ({
   handleLogin,
   handleRegister,
   errorMessage,
+  setErrorMessage,
   skyGradient
 }) => {
   const [mode, setMode] = useState('login'); // 'login' or 'register'
@@ -48,13 +49,14 @@ export const LoginForm = ({
   }, [showColorPicker]);
 
   useEffect(() => {
-    if (errorMessage) {
+    if (errorMessage && errorMessage.trim()) {
       setModalConfig({ isOpen: true, title: '身份验证失败', message: errorMessage, type: 'error' });
     }
   }, [errorMessage]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (setErrorMessage) setErrorMessage('');
     if (mode === 'login') {
       if (!identifier.trim() || !password) return setModalConfig({ isOpen: true, title: '提示', message: '请输入账号和密码', type: 'warning' });
       handleLogin(identifier, password);
@@ -65,6 +67,22 @@ export const LoginForm = ({
       handleRegister(username, email, password);
     }
   };
+
+  // 当切换登录/注册模式时清除错误
+  const handleModeSwitch = (newMode) => {
+    setMode(newMode);
+    setModalConfig({ isOpen: false, title: '', message: '', type: 'error' });
+    if (setErrorMessage) setErrorMessage(''); // 清除后端错误消息
+  };
+
+  // 当用户输入时清除错误状态
+  const clearError = () => {
+    if (modalConfig.isOpen) {
+      setModalConfig({ ...modalConfig, isOpen: false });
+    }
+    if (setErrorMessage) setErrorMessage('');
+  };
+
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden text-white" style={{ background: skyGradient }}>
@@ -87,13 +105,13 @@ export const LoginForm = ({
         {/* Tab Switcher */}
         <div className="flex bg-black/20 p-1 rounded-2xl mb-8">
           <button
-            onClick={() => setMode('login')}
+            onClick={() => handleModeSwitch('login')}
             className={`flex-1 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${mode === 'login' ? 'bg-white text-black shadow-lg' : 'text-white/60 hover:text-white'}`}
           >
             <LogIn className="w-4 h-4" /> 登录
           </button>
           <button
-            onClick={() => setMode('register')}
+            onClick={() => handleModeSwitch('register')}
             className={`flex-1 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${mode === 'register' ? 'bg-white text-black shadow-lg' : 'text-white/60 hover:text-white'}`}
           >
             <UserPlus className="w-4 h-4" /> 注册
@@ -110,7 +128,7 @@ export const LoginForm = ({
                   <input
                     type="text"
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+                    onChange={(e) => { setIdentifier(e.target.value); clearError(); }}
                     placeholder="请输入昵称或邮箱"
                     className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
                   />
@@ -126,7 +144,7 @@ export const LoginForm = ({
                   <input
                     type="text"
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => { setUsername(e.target.value); clearError(); }}
                     placeholder="您的炫酷称呼"
                     className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
                     maxLength={LIMITS.MAX_WISH_LENGTH} // Using a generic limit or adding a specific one later
@@ -140,7 +158,7 @@ export const LoginForm = ({
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); clearError(); }}
                     placeholder="example@mail.com"
                     className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
                   />
@@ -188,7 +206,7 @@ export const LoginForm = ({
               <input
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { setPassword(e.target.value); clearError(); }}
                 placeholder="••••••••"
                 className={cn(getInputClass({ fullWidth: true }), 'pl-12')}
               />

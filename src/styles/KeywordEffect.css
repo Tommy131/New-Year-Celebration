@@ -1,0 +1,268 @@
+.keyword-effect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 🆕 添加模糊背景 */
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  /* 🆕 默认可见状态 */
+  opacity: 1;
+  transition: opacity 0.5s ease-out, backdrop-filter 0.5s ease-out;
+}
+
+/* 🆕 淡出状态 */
+.keyword-effect-overlay.fade-out {
+  opacity: 0;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+}
+
+/* 🆕 可见状态动画 */
+.keyword-effect-overlay.visible {
+  animation: overlay-fade-in 0.3s ease-out;
+}
+
+@keyframes overlay-fade-in {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+  }
+}
+
+.keyword-effect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.keyword-effect-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* 大拇指特效（666、给力等） */
+.main-icon-wrapper {
+  animation: icon-bounce-in 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.main-icon-awesome {
+  width: 10rem;
+  height: 10rem;
+  color: #FCD34D;
+  filter: drop-shadow(0 0 30px rgba(252, 211, 77, 0.8));
+  animation: icon-pulse 1s ease-in-out infinite;
+}
+
+.main-icon-thumbs {
+  width: 8rem;
+  height: 8rem;
+  color: #60A5FA;
+  filter: drop-shadow(0 0 20px rgba(96, 165, 250, 0.6));
+  animation: icon-rotate 0.8s ease-out;
+}
+
+.keyword-text-awesome {
+  animation: text-zoom-in 0.7s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.2s backwards;
+}
+
+.awesome-text-gradient {
+  font-size: 5rem;
+  font-weight: 900;
+  background: linear-gradient(45deg, #FCD34D, #F59E0B, #EF4444);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 10px 20px rgba(252, 211, 77, 0.5));
+  animation: text-glow 1.5s ease-in-out infinite;
+}
+
+.keyword-text-thumbs {
+  animation: text-slide-up 0.6s ease-out 0.3s backwards;
+}
+
+.thumbs-text {
+  font-size: 4rem;
+  font-weight: 800;
+  color: #93C5FD;
+  filter: drop-shadow(0 5px 15px rgba(147, 197, 253, 0.6));
+}
+
+/* 爱心特效 */
+.floating-heart {
+  position: absolute;
+  color: #F472B6;
+  animation: heart-float-up 3s ease-out forwards;
+  filter: drop-shadow(0 0 15px rgba(244, 114, 182, 0.9));
+}
+
+.keyword-text-hearts {
+  z-index: 10;
+  animation: text-pulse-in 0.8s ease-out;
+}
+
+.hearts-text {
+  font-size: 4.5rem;
+  font-weight: 800;
+  color: #FCA5A5;
+  filter: drop-shadow(0 5px 20px rgba(252, 165, 165, 0.7));
+}
+
+/* 粒子效果 */
+.particle-star {
+  position: absolute;
+  font-size: 2.5rem;
+  animation: particle-explode 1.8s ease-out forwards;
+  pointer-events: none;
+}
+
+/* 动画定义 */
+@keyframes icon-bounce-in {
+  0% {
+    transform: scale(0) rotate(-180deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2) rotate(0deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes icon-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes icon-rotate {
+  from {
+    transform: scale(0) rotate(-360deg);
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes text-zoom-in {
+  from {
+    transform: scale(0.3) translateY(100px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes text-slide-up {
+  from {
+    transform: translateY(80px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes text-pulse-in {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes text-glow {
+  0%, 100% {
+    filter: drop-shadow(0 10px 20px rgba(252, 211, 77, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 15px 30px rgba(252, 211, 77, 0.9));
+  }
+}
+
+@keyframes particle-explode {
+  0% {
+    transform: translate(0, 0) scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(
+      calc((random() - 0.5) * 600px),
+      calc((random() - 0.5) * 600px)
+    ) scale(1.5) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+@keyframes heart-float-up {
+  0% {
+    transform: translateY(0) scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120vh) scale(1.5) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .main-icon-awesome {
+    width: 6rem;
+    height: 6rem;
+  }
+
+  .main-icon-thumbs {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .awesome-text-gradient {
+    font-size: 3rem;
+  }
+
+  .thumbs-text {
+    font-size: 2.5rem;
+  }
+
+  .hearts-text {
+    font-size: 3rem;
+  }
+
+  .particle-star {
+    font-size: 1.5rem;
+  }
+}

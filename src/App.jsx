@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { LoginForm } from './components/features/auth/LoginForm';
 import { Header } from './components/layouts/Header';
 import { FlipClock } from './components/ui/clock/FlipClock';
@@ -21,10 +21,12 @@ import { useMessages } from './hooks/useMessages';
 import { useWishes } from './hooks/useWishes';
 import { useGame } from './hooks/useGame';
 import { useOnlineCount } from './hooks/useOnlineCount';
+import { KeywordEffect } from './components/ui/effects/KeywordEffect';
 import { getSkyGradient, isNightTime } from './utils/time';
 import { ROLES, GAME_STATE } from './utils/constants';
 import { isAdmin as checkIsAdmin } from './utils/permissions';
-import { ShieldAlert, Settings, Plus, X as CloseIcon, Swords, Gamepad2 } from 'lucide-react';
+import { KEYWORD_TRIGGERS } from './utils/constants';
+import { ShieldAlert, Settings, Plus, X as CloseIcon, Swords, Gift as GiftIcon, Coins } from 'lucide-react';
 import './styles/animations.css';
 
 const App = () => {
@@ -36,6 +38,7 @@ const App = () => {
     role,
     isLoggedIn,
     errorMessage,
+    setErrorMessage,
     profanityList,
     userList,
     notification,
@@ -66,6 +69,9 @@ const App = () => {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showTestPanel, setShowTestPanel] = useState(false);
   const [isFabOpen, setIsFabOpen] = useState(false);
+
+  // 🔧 特效状态
+  const [keywordEffect, setKeywordEffect] = useState(null);
 
   const { messages, danmakus, sendMessage } = useMessages();
   const { wishes, sendWish } = useWishes();
@@ -149,6 +155,15 @@ const App = () => {
     : 'Asia/Shanghai';
 
   const handleSendMessage = (message) => {
+    // 🔧 检查关键字触发
+    const trigger = Object.keys(KEYWORD_TRIGGERS).find(key =>
+      message.includes(key)
+    );
+
+    if (trigger) {
+      setKeywordEffect(trigger);
+    }
+
     // If game is playing, and it's my turn, handle game submission
     if (game.gameState.state === GAME_STATE.PLAYING && game.gameState.currentTurn === username) {
       if (message.length === 4) {
@@ -157,6 +172,7 @@ const App = () => {
     }
     sendMessage(message, username, userColor, timezone);
   };
+
   const handleSendWish = (wish) => {
     const success = sendWish(wish, username, userColor, timezone);
     if (success) setShowWishEffect(true);
@@ -190,6 +206,7 @@ const App = () => {
           handleLogin={handleLogin}
           handleRegister={handleRegister}
           errorMessage={errorMessage}
+          setErrorMessage={setErrorMessage}
           skyGradient={gradients.current || getSkyGradient(new Date())}
         />
       ) : (
@@ -229,12 +246,18 @@ const App = () => {
             <NewYearEffect onComplete={() => setShowNewYearEffect(false)} />
           )}
 
+          {/* 🔧 关键字特效 */}
+          {keywordEffect && (
+            <KeywordEffect
+              keyword={keywordEffect}
+              onComplete={() => setKeywordEffect(null)}
+            />
+          )}
+
           {/* Floating Action Button System */}
           <div className="fixed bottom-6 right-6 z-[60] flex flex-col items-end gap-3 translate-y-[-10px]">
             {isFabOpen && (
               <div className="flex flex-col items-end gap-3 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-300">
-
-                {/* Game Initiation */}
                 {game.gameState.state === GAME_STATE.IDLE && (
                   <div className="flex items-center gap-3 group">
                     <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">发起成语接龙</span>
@@ -322,7 +345,6 @@ const App = () => {
               onlineCount={onlineCount}
               onlineUsers={onlineUsers}
               onLogout={handleLogout}
-              userRole={role}
             />
 
             <Countdown countdown={countdown} />

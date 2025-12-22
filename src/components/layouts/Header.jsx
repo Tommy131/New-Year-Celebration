@@ -1,9 +1,10 @@
 import React from 'react';
-import { Users, Globe, LogOut, User as UserIcon } from 'lucide-react';
-import { Modal, RoleBadge } from '../ui/common';
+import { Users, Globe, LogOut, UserIcon } from 'lucide-react';
+import { RoleBadge } from '../ui/common/RoleBadge';
+import { Modal } from '../ui/common/Modal';
 import { TIMEZONES } from '../../utils/constants';
 
-export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlineUsers = [], onLogout, userRole }) => {
+export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlineUsers = [], onLogout }) => {
   const [showOnlineModal, setShowOnlineModal] = React.useState(false);
 
   const timezoneLabel = displayTimezone === TIMEZONES.LOCAL ? '本地时区' : '北京时区';

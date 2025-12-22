@@ -141,3 +141,18 @@ export const MODAL_TYPES = {
   ERROR: 'error',
   WARNING: 'warning',
 };
+
+// ==================== 关键字触发配置 ====================
+export const KEYWORD_TRIGGERS = {
+  '666': { text: '666', effect: 'awesome' },
+  '老铁666': { text: '老铁666', effect: 'awesome' },
+  '给力': { text: '给力', effect: 'awesome' },
+  '牛': { text: '牛', effect: 'awesome' },
+  '厉害': { text: '厉害', effect: 'awesome' },
+  '棒': { text: '棒', effect: 'awesome' },
+  '赞': { text: '赞', effect: 'thumbsUp' },
+  '爱了': { text: '爱了', effect: 'hearts' },
+  '么么哒': { text: '么么哒', effect: 'hearts' },
+  '❤️': { text: '❤️', effect: 'hearts' },
+  '❤': { text: '❤', effect: 'hearts' }
+};
