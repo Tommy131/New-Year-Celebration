@@ -1,0 +1,225 @@
+import Database from 'better-sqlite3';
+import { v4 as uuidv4 } from 'uuid';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import crypto from 'crypto';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const dbPath = join(__dirname, '../database.sqlite');
+
+const db = new Database(dbPath);
+
+// Initialize tables
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    uuid TEXT PRIMARY KEY,
+    username TEXT UNIQUE,
+    email TEXT UNIQUE,
+    password TEXT,
+    role TEXT DEFAULT 'user',
+    is_banned INTEGER DEFAULT 0,
+    ban_reason TEXT,
+    ban_expires DATETIME,
+    banned_by_uuid TEXT,
+    banned_at DATETIME,
+    ip TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_login DATETIME
+  );
+
+  CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    user_uuid TEXT,
+    username TEXT,
+    text TEXT,
+    color TEXT,
+    timezone TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
+
+  CREATE TABLE IF NOT EXISTS wishes (
+    id TEXT PRIMARY KEY,
+    user_uuid TEXT,
+    username TEXT,
+    text TEXT,
+    color TEXT,
+    timezone TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
+
+  CREATE TABLE IF NOT EXISTS profanity (
+    word TEXT PRIMARY KEY
+  );
+`);
+
+// Migration helpers
+const addColumn = (table, column, type) => {
+    try {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    } catch (e) {
+        // Column likely exists
+    }
+};
+
+addColumn('users', 'email', 'TEXT UNIQUE');
+addColumn('users', 'role', "TEXT DEFAULT 'user'");
+addColumn('users', 'is_banned', 'INTEGER DEFAULT 0');
+addColumn('users', 'ban_reason', 'TEXT');
+addColumn('users', 'ban_expires', 'DATETIME');
+addColumn('users', 'banned_by_uuid', 'TEXT');
+addColumn('users', 'banned_at', 'DATETIME');
+
+// Simple hashing helper
+const salt = 'new-year-celebration-salt';
+const hashPassword = (password) => {
+  if (!password) return null;
+  return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+};
+
+export const database = {
+  // User operations
+  findUserByUsername: (username) => {
+    const stmt = db.prepare('SELECT * FROM users WHERE username = ?');
+    return stmt.get(username);
+  },
+
+  findUserByEmail: (email) => {
+    const stmt = db.prepare('SELECT * FROM users WHERE email = ?');
+    return stmt.get(email);
+  },
+
+  findUserByIdentifier: (identifier) => {
+    const stmt = db.prepare('SELECT * FROM users WHERE username = ? OR email = ?');
+    return stmt.get(identifier, identifier);
+  },
+
+  createUser: (username, email, password, ip, role = 'user') => {
+    const uuid = uuidv4();
+    const passwordHash = hashPassword(password);
+    const stmt = db.prepare('INSERT INTO users (uuid, username, email, password, role, ip, last_login) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)');
+    stmt.run(uuid, username, email, passwordHash, role, ip);
+    return { uuid, username, email, ip, role };
+  },
+
+  verifyUser: (identifier, password) => {
+    const user = database.findUserByIdentifier(identifier);
+    if (!user) return null;
+
+    if (!user.password) return user; // Allow migration if no password set yet
+
+    if (user.password === hashPassword(password)) {
+        return user;
+    }
+    return null;
+  },
+
+  updateUserLogin: (uuid, ip) => {
+    const stmt = db.prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP, ip = ? WHERE uuid = ?');
+    stmt.run(ip, uuid);
+  },
+
+  getUserByUuid: (uuid) => {
+    const stmt = db.prepare('SELECT * FROM users WHERE uuid = ?');
+    return stmt.get(uuid);
+  },
+
+  updateUserRole: (uuid, role) => {
+    const stmt = db.prepare('UPDATE users SET role = ? WHERE uuid = ?');
+    stmt.run(role, uuid);
+  },
+
+  banUser: (uuid, reason, bannerUuid, expires = null) => {
+    const stmt = db.prepare('UPDATE users SET is_banned = 1, ban_reason = ?, banned_by_uuid = ?, ban_expires = ?, banned_at = CURRENT_TIMESTAMP WHERE uuid = ?');
+    stmt.run(reason, bannerUuid, expires, uuid);
+  },
+
+  unbanUser: (uuid) => {
+    const stmt = db.prepare('UPDATE users SET is_banned = 0, ban_reason = NULL, ban_expires = NULL, banned_by_uuid = NULL, banned_at = NULL WHERE uuid = ?');
+    stmt.run(uuid);
+  },
+
+  getAllUsers: () => {
+    return db.prepare(`
+        SELECT u1.uuid, u1.username, u1.email, u1.role, u1.is_banned, u1.ban_reason, u1.ban_expires, u1.banned_at, u1.ip, u2.username as banned_by_name
+        FROM users u1
+        LEFT JOIN users u2 ON u1.banned_by_uuid = u2.uuid
+        ORDER BY u1.created_at DESC
+    `).all();
+  },
+
+  // Message operations
+  createMessage: (userUuid, username, text, color, timezone) => {
+    const id = uuidv4();
+    const stmt = db.prepare('INSERT INTO messages (id, user_uuid, username, text, color, timezone) VALUES (?, ?, ?, ?, ?, ?)');
+    stmt.run(id, userUuid, username, text, color, timezone);
+    return { id, userUuid, username, text, color, timezone, created_at: new Date().toISOString() };
+  },
+
+  getRecentMessages: (limit = 100) => {
+    const stmt = db.prepare(`
+      SELECT m.*, u.role
+      FROM messages m
+      LEFT JOIN users u ON m.user_uuid = u.uuid
+      ORDER BY m.created_at DESC LIMIT ?
+    `);
+    return stmt.all(limit).reverse();
+  },
+
+  // Wish operations
+  createWish: (userUuid, username, text, color, timezone) => {
+    const id = uuidv4();
+    const stmt = db.prepare('INSERT INTO wishes (id, user_uuid, username, text, color, timezone) VALUES (?, ?, ?, ?, ?, ?)');
+    stmt.run(id, userUuid, username, text, color, timezone);
+    return { id, userUuid, username, text, color, timezone, created_at: new Date().toISOString() };
+  },
+
+  getRecentWishes: (limit = 50) => {
+    const stmt = db.prepare(`
+      SELECT w.*, u.role
+      FROM wishes w
+      LEFT JOIN users u ON w.user_uuid = u.uuid
+      ORDER BY w.created_at DESC LIMIT ?
+    `);
+    return stmt.all(limit).reverse();
+  },
+
+  hasUserWished: (userUuid) => {
+    const stmt = db.prepare('SELECT COUNT(*) as count FROM wishes WHERE user_uuid = ?');
+    const result = stmt.get(userUuid);
+    return result.count > 0;
+  },
+
+  // Profanity operations
+  getProfanityList: () => {
+    return db.prepare('SELECT word FROM profanity').all().map(r => r.word);
+  },
+
+  addProfanity: (word) => {
+    const stmt = db.prepare('INSERT OR IGNORE INTO profanity (word) VALUES (?)');
+    stmt.run(word.toLowerCase());
+  },
+
+  removeProfanity: (word) => {
+    const stmt = db.prepare('DELETE FROM profanity WHERE word = ?');
+    stmt.run(word.toLowerCase());
+  },
+
+  getStats: () => {
+    const userCount = db.prepare('SELECT COUNT(*) as c FROM users').get().c;
+    const msgCount = db.prepare('SELECT COUNT(*) as c FROM messages').get().c;
+    const wishCount = db.prepare('SELECT COUNT(*) as c FROM wishes').get().c;
+    return { userCount, msgCount, wishCount };
+  },
+
+  // Root Admin Init
+  initRootAdmin: (defaultUsername, defaultEmail, defaultPassword) => {
+    const count = db.prepare('SELECT COUNT(*) as c FROM users WHERE role = ? OR role = ?').get('root', 'admin').c;
+    if (count === 0) {
+      console.log('🚀 Initializing Root Admin account...');
+      return database.createUser(defaultUsername, defaultEmail, defaultPassword, '127.0.0.1', 'root');
+    }
+    return null;
+  }
+};
