@@ -86,9 +86,8 @@ export const Modal = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-all duration-300 ${
-        isAnimating ? 'opacity-100' : 'opacity-0'
-      }`}
+      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-all duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'
+        }`}
       onClick={handleClose}
     >
       {/* 背景遮罩 */}
@@ -96,9 +95,8 @@ export const Modal = ({
 
       {/* 弹窗内容 */}
       <div
-        className={`relative bg-gradient-to-br ${colors.bg} backdrop-blur-xl border-2 ${colors.border} rounded-2xl shadow-2xl max-w-md w-full transform transition-all duration-300 ${
-          isAnimating ? 'scale-100 translate-y-0' : 'scale-95 translate-y-4'
-        }`}
+        className={`relative bg-gradient-to-br ${colors.bg} backdrop-blur-xl border-2 ${colors.border} rounded-2xl shadow-2xl max-w-md w-full transform transition-all duration-300 ${isAnimating ? 'scale-100 translate-y-0' : 'scale-95 translate-y-4'
+          }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 关闭按钮 */}
@@ -124,7 +122,7 @@ export const Modal = ({
           )}
 
           {/* 消息内容 */}
-          <p className="text-white/90 text-lg leading-relaxed mb-6">
+          <p className="text-white/90 text-sm leading-relaxed mb-6 whitespace-pre-wrap text-left bg-black/20 p-4 rounded-xl border border-white/5">
             {message}
           </p>
 
@@ -173,9 +171,8 @@ export const Toast = ({ isOpen, message, type = 'info', onClose }) => {
 
   return (
     <div
-      className={`fixed top-6 right-6 z-[100] transform transition-all duration-300 ${
-        isVisible ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'
-      }`}
+      className={`fixed top-6 right-6 z-[100] transform transition-all duration-300 ${isVisible ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'
+        }`}
     >
       <div className={`bg-gradient-to-r ${getToastColors()} text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3 min-w-[300px]`}>
         {type === 'success' && <CheckCircle className="w-5 h-5" />}

@@ -140,6 +140,15 @@ export const database = {
     stmt.run(uuid);
   },
 
+  getUserWithBanInfo: (uuid) => {
+    return db.prepare(`
+        SELECT u1.*, u2.username as banned_by_name
+        FROM users u1
+        LEFT JOIN users u2 ON u1.banned_by_uuid = u2.uuid
+        WHERE u1.uuid = ?
+    `).get(uuid);
+  },
+
   getAllUsers: () => {
     return db.prepare(`
         SELECT u1.uuid, u1.username, u1.email, u1.role, u1.is_banned, u1.ban_reason, u1.ban_expires, u1.banned_at, u1.ip, u2.username as banned_by_name

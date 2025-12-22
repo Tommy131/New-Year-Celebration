@@ -2,16 +2,36 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MessageCircle, Send, Sparkles, ShieldCheck, UserX, Crown } from 'lucide-react';
 import { formatDateTime } from '../utils/time';
 
-export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, adminActions }) => {
+export const ChatRoom = ({
+  currentUser,
+  messages,
+  onSendMessage,
+  displayTimezone,
+  userRole,
+  adminActions,
+  userRolesMap // 所有用户的实时权限映射 { userUuid: 'admin'/'root'/'user' }
+}) => {
   const [message, setMessage] = useState('');
   const [banModal, setBanModal] = useState({ show: false, userUuid: '', username: '' });
   const [banReason, setBanReason] = useState('');
   const [banDuration, setBanDuration] = useState(24);
   const messagesEndRef = useRef(null);
 
+  // 实时计算管理员权限
+  const isAdmin = userRole === 'admin' || userRole === 'root';
+  const isRoot = userRole === 'root';
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // 监听权限变化，自动关闭不该显示的模态框
+  useEffect(() => {
+    if (!isAdmin && banModal.show) {
+      setBanModal({ show: false, userUuid: '', username: '' });
+      setBanReason('');
+    }
+  }, [isAdmin, banModal.show]);
 
   const handleSend = () => {
     if (message.trim() && onSendMessage(message)) {
@@ -26,13 +46,41 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
   };
 
   const handleBan = () => {
-    if (!banReason) return alert('请输入封禁原因');
+    if (!banReason.trim()) {
+      alert('请输入封禁原因');
+      return;
+    }
+    if (!isAdmin) {
+      alert('权限不足');
+      return;
+    }
     adminActions.banUser(banModal.userUuid, banReason, banDuration);
     setBanModal({ show: false, userUuid: '', username: '' });
     setBanReason('');
   };
 
-  const isAdmin = userRole === 'admin' || userRole === 'root';
+  // 获取用户的实时权限
+  const getUserRole = (msg) => {
+    // 优先使用实时权限映射
+    if (userRolesMap && msg.user_uuid && userRolesMap[msg.user_uuid]) {
+      return userRolesMap[msg.user_uuid];
+    }
+    // 降级使用消息中的权限（可能过时）
+    return msg.role || 'user';
+  };
+
+  // 判断是否可以封禁某用户
+  const canBanUser = (msg) => {
+    if (!isAdmin) return false;
+    if (!msg.user_uuid) return false;
+    if (msg.user === currentUser) return false;
+
+    const targetRole = getUserRole(msg);
+    if (targetRole === 'root') return false;
+    if (!isRoot && targetRole === 'admin') return false;
+
+    return true;
+  };
 
   return (
     <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative" style={{ height: '400px' }}>
@@ -54,13 +102,16 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
           </div>
         ) : (
           messages.map((msg, idx) => {
-            const isRoot = msg.role === 'root';
-            const isMsgAdmin = msg.role === 'admin' || msg.role === 'root';
+            // 使用实时权限
+            const currentRole = getUserRole(msg);
+            const isMsgRoot = currentRole === 'root';
+            const isMsgAdmin = currentRole === 'admin' || currentRole === 'root';
+            const showBanButton = canBanUser(msg);
 
             return (
               <div
                 key={msg.id || idx}
-                className={`backdrop-blur-sm rounded-lg p-2 shadow-sm border relative group transition-all ${isRoot
+                className={`backdrop-blur-sm rounded-lg p-2 shadow-sm border relative group transition-all duration-300 ${isMsgRoot
                   ? 'bg-gradient-to-r from-yellow-500/30 via-orange-500/30 to-yellow-500/30 border-yellow-400/50 ring-1 ring-yellow-400/20'
                   : isMsgAdmin
                     ? 'bg-gradient-to-br from-blue-500/30 to-purple-500/30 border-white/20'
@@ -68,7 +119,8 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
                   }`}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  {isRoot ? (
+                  {/* 实时权限徽章 */}
+                  {isMsgRoot ? (
                     <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-400 to-orange-500 px-1.5 py-0.5 rounded shadow-[0_0_10px_rgba(251,191,36,0.5)]">
                       <Crown className="w-3 h-3 text-white" />
                       <span className="text-[10px] text-white font-black uppercase tracking-tighter">
@@ -86,15 +138,20 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
                     <Sparkles className="w-3 h-3 text-blue-300" />
                   )}
 
-                  <span className={`font-semibold text-sm ${isRoot ? 'text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]' : ''}`} style={{ color: isRoot ? undefined : isMsgAdmin ? '#FBBF24' : msg.color }}>
-                    {msg.user}
+                  <span
+                    className={`font-semibold text-sm transition-all duration-300 ${isMsgRoot ? 'text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]' : ''
+                      }`}
+                    style={{ color: isMsgRoot ? undefined : isMsgAdmin ? '#FBBF24' : msg.color }}
+                  >
+                    {msg.user} {msg.user === currentUser ? '(我)' : ''}
                   </span>
 
-                  {isAdmin && msg.user_uuid && msg.role !== 'root' && (
+                  {/* 动态显示封禁按钮 */}
+                  {showBanButton && (
                     <button
                       onClick={() => setBanModal({ show: true, userUuid: msg.user_uuid, username: msg.user })}
                       className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-500/20 rounded text-red-400 ml-1"
-                      title="封禁用户"
+                      title={`封禁用户 (当前权限: ${currentRole})`}
                     >
                       <UserX className="w-3 h-3" />
                     </button>
@@ -104,7 +161,9 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
                     <span className="text-[10px] text-white/30 ml-auto whitespace-nowrap">{msg.timezone}</span>
                   )}
                 </div>
-                <p className={`text-white text-sm leading-relaxed whitespace-pre-wrap break-words ${isRoot ? 'font-medium' : ''}`}>{msg.text}</p>
+                <p className={`text-white text-sm leading-relaxed whitespace-pre-wrap break-words ${isMsgRoot ? 'font-medium' : ''}`}>
+                  {msg.text}
+                </p>
                 <div className="absolute bottom-1 right-2 text-[10px] text-white/30">
                   {formatDateTime(msg.time, displayTimezone)}
                 </div>
@@ -132,7 +191,7 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
           onClick={handleSend}
           disabled={!message.trim()}
           className={`px-3 rounded-lg transition text-sm font-medium flex items-center gap-1 ${message.trim()
-            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg'
+            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
             : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
             }`}
         >
@@ -141,42 +200,62 @@ export const ChatRoom = ({ messages, onSendMessage, displayTimezone, userRole, a
         </button>
       </div>
 
-      {/* Ban Modal */}
-      {banModal.show && (
+      {/* Ban Modal - 仅管理员可见 */}
+      {isAdmin && banModal.show && (
         <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 rounded-2xl animate-in fade-in zoom-in duration-200">
           <div className="bg-gray-900 border border-white/20 p-5 rounded-xl w-full max-w-xs shadow-2xl space-y-4">
             <h3 className="text-white font-bold flex items-center gap-2">
               <UserX className="text-red-400 w-5 h-5" />
-              封禁: {banModal.username}
+              封禁用户: {banModal.username}
             </h3>
             <div className="space-y-3">
               <div>
-                <label className="text-white/60 text-[10px] uppercase font-bold block mb-1">封禁时长 (小时, 0永久)</label>
+                <label className="text-white/60 text-[10px] uppercase font-bold block mb-1">
+                  封禁时长 (小时, 0=永久)
+                </label>
                 <input
                   type="number"
+                  min="0"
                   value={banDuration}
-                  onChange={(e) => setBanDuration(Number(e.target.value))}
+                  onChange={(e) => setBanDuration(Math.max(0, Number(e.target.value)))}
                   className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-red-500/50"
                 />
               </div>
               <div>
-                <label className="text-white/60 text-[10px] uppercase font-bold block mb-1">原因</label>
+                <label className="text-white/60 text-[10px] uppercase font-bold block mb-1">
+                  封禁原因 *
+                </label>
                 <textarea
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
                   className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm h-20 resize-none outline-none focus:border-red-500/50"
-                  placeholder="违规行为..."
+                  placeholder="请详细描述违规行为..."
+                  maxLength={200}
                 />
+                <div className="text-right text-[10px] text-white/30 mt-1">
+                  {banReason.length}/200
+                </div>
               </div>
               <div className="flex gap-2 pt-2">
                 <button
-                  onClick={() => setBanModal({ show: false, userUuid: '', username: '' })}
+                  onClick={() => {
+                    setBanModal({ show: false, userUuid: '', username: '' });
+                    setBanReason('');
+                  }}
                   className="flex-1 px-3 py-2 rounded-lg bg-white/5 text-white text-xs hover:bg-white/10 transition"
-                >取消</button>
+                >
+                  取消
+                </button>
                 <button
                   onClick={handleBan}
-                  className="flex-1 px-3 py-2 rounded-lg bg-red-600 text-white text-xs hover:bg-red-700 transition font-bold"
-                >确认封禁</button>
+                  disabled={!banReason.trim()}
+                  className={`flex-1 px-3 py-2 rounded-lg text-white text-xs transition font-bold ${banReason.trim()
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-red-900/30 cursor-not-allowed'
+                    }`}
+                >
+                  确认封禁
+                </button>
               </div>
             </div>
           </div>

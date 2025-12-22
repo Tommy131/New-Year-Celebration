@@ -62,7 +62,7 @@ const io = new Server(server, {
   cors: {
     origin: function (origin, callback) {
         if (!origin) return callback(null, true);
-        return callback(null, true); // More permissive for local dev
+        return callback(null, true);
     },
     methods: ['GET', 'POST'],
     credentials: true
@@ -75,7 +75,6 @@ const socketUserMap = new Map();
 
 const broadcastUserList = () => {
     const list = database.getAllUsers();
-    // Only send IP if recipient is root
     Array.from(io.sockets.sockets.values()).forEach(socket => {
         if (socket.userData && (socket.userData.role === 'admin' || socket.userData.role === 'root')) {
             const filteredList = list.map(u => {
@@ -87,11 +86,32 @@ const broadcastUserList = () => {
     });
 };
 
+// 🆕 获取所有用户的权限映射
+const getAllUserRoles = () => {
+    const users = database.getAllUsers();
+    const rolesMap = {};
+    users.forEach(user => {
+        if (user.uuid && user.role) {
+            rolesMap[user.uuid] = user.role;
+        }
+    });
+    return rolesMap;
+};
+
+// 🆕 广播权限映射给所有在线用户
+const broadcastUserRoles = () => {
+    const rolesMap = getAllUserRoles();
+    console.log('📋 广播权限映射给所有用户:', rolesMap);
+    io.emit('user_roles_list', { roles: rolesMap });
+};
+
 io.on('connection', (socket) => {
   const clientIP = socket.handshake.address;
 
   const onlineCount = io.engine.clientsCount;
   io.emit('online_count', onlineCount);
+
+  console.log(`🔌 新连接: ${socket.id} from ${clientIP}`);
 
   // Initial load
   try {
@@ -116,7 +136,14 @@ io.on('connection', (socket) => {
             if (user.ban_expires && new Date(user.ban_expires) < now) {
                 database.unbanUser(user.uuid);
             } else {
-                return socket.emit('login_error', { message: `账号封禁中: ${user.ban_reason || '未注明'}` });
+                const fullUser = database.getUserWithBanInfo(user.uuid);
+                return socket.emit('login_error', {
+                    message: '您已被封禁',
+                    reason: fullUser.ban_reason || '未注明',
+                    banner: fullUser.banned_by_name || '系统',
+                    expires: fullUser.ban_expires,
+                    is_ban_error: true
+                });
             }
         }
 
@@ -138,11 +165,25 @@ io.on('connection', (socket) => {
             role: user.role
         });
 
+        // 🆕 登录成功后立即发送完整的权限映射
+        socket.emit('user_roles_list', { roles: getAllUserRoles() });
+
         if (user.role === 'admin' || user.role === 'root') {
             socket.emit('admin_profanity_list', database.getProfanityList());
             broadcastUserList();
         }
+
+        // 🆕 广播用户上线事件（包含权限信息）
+        io.emit('user_online', {
+            userUuid: user.uuid,
+            username: user.username,
+            role: user.role,
+            timestamp: new Date().toISOString()
+        });
+
+        console.log(`✅ 用户登录: ${user.username} (${user.role})`);
     } catch (e) {
+        console.error('登录异常:', e);
         socket.emit('login_error', { message: '登录异常' });
     }
   });
@@ -168,10 +209,32 @@ io.on('connection', (socket) => {
               email: user.email,
               role: user.role
           });
+
+          // 🆕 注册成功后发送权限映射
+          socket.emit('user_roles_list', { roles: getAllUserRoles() });
+
           broadcastUserList();
+
+          // 🆕 广播新用户上线
+          io.emit('user_online', {
+              userUuid: user.uuid,
+              username: user.username,
+              role: user.role,
+              timestamp: new Date().toISOString()
+          });
+
+          console.log(`✅ 新用户注册: ${user.username}`);
       } catch (e) {
+          console.error('注册失败:', e);
           socket.emit('login_error', { message: '注册失败，请稍后再试' });
       }
+  });
+
+  // 🆕 客户端请求权限列表
+  socket.on('request_user_roles', () => {
+      const rolesMap = getAllUserRoles();
+      socket.emit('user_roles_list', { roles: rolesMap });
+      console.log(`📋 发送权限列表给: ${socket.userData?.username || socket.id}`);
   });
 
   socket.on('send_message', (payload) => {
@@ -196,7 +259,9 @@ io.on('connection', (socket) => {
         user_uuid: user.uuid,
         role: user.role
       });
-    } catch (err) {}
+    } catch (err) {
+      console.error('发送消息失败:', err);
+    }
   });
 
   socket.on('send_wish', (payload) => {
@@ -222,7 +287,9 @@ io.on('connection', (socket) => {
       } else {
         socket.emit('wish_error', { message: '仅能许愿一次' });
       }
-    } catch (err) {}
+    } catch (err) {
+      console.error('发送愿望失败:', err);
+    }
   });
 
   socket.on('admin_manage_profanity', ({ action, word }) => {
@@ -256,8 +323,18 @@ io.on('connection', (socket) => {
 
     const targetSocketId = activeSessions.get(targetUuid);
     if (targetSocketId) {
-        io.to(targetSocketId).emit('force_disconnect', { message: `封禁原因: ${reason}` });
-        io.sockets.sockets.get(targetSocketId)?.disconnect();
+        io.to(targetSocketId).emit('force_disconnect', {
+            message: '您已被封禁',
+            reason: reason,
+            banner: user.username,
+            expires: expires,
+            at: new Date().toISOString()
+        });
+
+        // Delay disconnect to ensure client receives the message and can show the modal
+        setTimeout(() => {
+            io.sockets.sockets.get(targetSocketId)?.disconnect();
+        }, 2000);
     }
     broadcastUserList();
   });
@@ -269,22 +346,94 @@ io.on('connection', (socket) => {
   });
 
   socket.on('admin_assign_role', ({ targetUuid, role }) => {
-    if (!socket.userData || socket.userData.role !== 'root') return;
-    if (targetUuid === socket.userData.uuid) return socket.emit('error', { message: '不能修改自己的角色' });
-
-    database.updateUserRole(targetUuid, role);
-    const targetSocketId = activeSessions.get(targetUuid);
-    if (targetSocketId) {
-        io.to(targetSocketId).emit('role_updated', { role });
-        const s = io.sockets.sockets.get(targetSocketId);
-        if (s?.userData) s.userData.role = role;
+    const user = socket.userData;
+    if (!user || user.role !== 'root') {
+        return socket.emit('error', { message: '权限不足' });
     }
-    broadcastUserList();
+
+    if (targetUuid === user.uuid) {
+        return socket.emit('error', { message: '不能修改自己的角色' });
+    }
+
+    try {
+        // 获取目标用户信息
+        const targetUser = database.getUserByUuid(targetUuid);
+        if (!targetUser) {
+            return socket.emit('error', { message: '用户不存在' });
+        }
+
+        const oldRole = targetUser.role;
+
+        // 更新数据库中的角色
+        database.updateUserRole(targetUuid, role);
+
+        console.log(`🔄 权限变更: ${targetUser.username} (${targetUuid}) ${oldRole} -> ${role}`);
+
+        // 1️⃣ 通知被修改权限的用户本人
+        const targetSocketId = activeSessions.get(targetUuid);
+        if (targetSocketId) {
+            io.to(targetSocketId).emit('role_updated', {
+                role,
+                userUuid: targetUuid
+            });
+
+            // 更新该 socket 的 userData
+            const targetSocket = io.sockets.sockets.get(targetSocketId);
+            if (targetSocket?.userData) {
+                targetSocket.userData.role = role;
+            }
+
+            console.log(`📤 已通知目标用户: ${targetUser.username}`);
+        }
+
+        // 2️⃣ 🔥 广播给所有在线用户（关键！）
+        io.emit('user_role_changed', {
+            userUuid: targetUuid,
+            username: targetUser.username,
+            oldRole: oldRole,
+            newRole: role,
+            changedBy: user.uuid,
+            changedByUsername: user.username,
+            timestamp: new Date().toISOString()
+        });
+
+        console.log(`🌐 已广播权限变更给所有 ${io.engine.clientsCount} 个客户端`);
+
+        // 3️⃣ 刷新管理面板的用户列表
+        broadcastUserList();
+
+        // 4️⃣ 广播更新后的权限映射
+        broadcastUserRoles();
+
+        // 5️⃣ 确认操作成功
+        socket.emit('success', {
+            message: `成功将 ${targetUser.username} 设置为 ${role}`
+        });
+
+    } catch (error) {
+        console.error('❌ 权限变更失败:', error);
+        socket.emit('error', { message: '权限变更失败' });
+    }
   });
 
   socket.on('disconnect', () => {
     const uuid = socketUserMap.get(socket.id);
-    if (uuid && activeSessions.get(uuid) === socket.id) activeSessions.delete(uuid);
+    const userData = socket.userData;
+
+    if (uuid && activeSessions.get(uuid) === socket.id) {
+        activeSessions.delete(uuid);
+
+        // 🆕 广播用户下线事件
+        if (userData) {
+            io.emit('user_offline', {
+                userUuid: uuid,
+                username: userData.username,
+                timestamp: new Date().toISOString()
+            });
+            console.log(`👋 用户下线: ${userData.username}`);
+        }
+    }
+
     socketUserMap.delete(socket.id);
     io.emit('online_count', io.engine.clientsCount);
   });
@@ -293,4 +442,8 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`📡 Local IP addresses:`);
+  getLocalIPAddress().forEach(ip => {
+    console.log(`   - http://${ip}:${PORT}`);
+  });
 });
