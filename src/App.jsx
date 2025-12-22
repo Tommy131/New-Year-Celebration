@@ -12,6 +12,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { Stars } from './components/Stars';
 import { WishEffect } from './components/WishEffect';
 import { Modal } from './components/Modal';
+import { NewYearEffect } from './components/NewYearEffect';
 import { useAuth } from './hooks/useAuth';
 import { useTime } from './hooks/useTime';
 import { useMessages } from './hooks/useMessages';
@@ -48,9 +49,12 @@ const App = () => {
     setDisplayTimezone,
     countdown,
     showFireworks,
+    showNewYearEffect,
+    setShowNewYearEffect,
     currentPreset,
     setTestTimePreset,
     triggerFireworks,
+    triggerNewYearEffect,
   } = useTime();
 
   const [showWishEffect, setShowWishEffect] = useState(false);
@@ -187,6 +191,7 @@ const App = () => {
             <TestPanel
               onTimeChange={setTestTimePreset}
               onTriggerFireworks={triggerFireworks}
+              onTriggerNewYear={triggerNewYearEffect}
               currentPreset={currentPreset}
               isOpen={showTestPanel}
               onClose={() => setShowTestPanel(false)}
@@ -202,6 +207,10 @@ const App = () => {
               adminActions={adminActions}
               onClose={() => setShowAdminPanel(false)}
             />
+          )}
+
+          {showNewYearEffect && (
+            <NewYearEffect onComplete={() => setShowNewYearEffect(false)} />
           )}
 
           {/* Floating Action Button System */}
@@ -223,18 +232,20 @@ const App = () => {
                   </div>
                 )}
 
-                <div className="flex items-center gap-3">
-                  <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg">控制面板</span>
-                  <button
-                    onClick={() => {
-                      setShowTestPanel(true);
-                      setIsFabOpen(false);
-                    }}
-                    className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white p-3 rounded-full shadow-2xl transition-all transform hover:scale-110 border border-white/30"
-                  >
-                    <Settings className="w-6 h-6" />
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div className="flex items-center gap-3">
+                    <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg">控制面板</span>
+                    <button
+                      onClick={() => {
+                        setShowTestPanel(true);
+                        setIsFabOpen(false);
+                      }}
+                      className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white p-3 rounded-full shadow-2xl transition-all transform hover:scale-110 border border-white/30"
+                    >
+                      <Settings className="w-6 h-6" />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

@@ -7,54 +7,82 @@ export const useTime = () => {
   const [displayTimezone, setDisplayTimezone] = useState('local');
   const [countdown, setCountdown] = useState(null);
   const [showFireworks, setShowFireworks] = useState(false);
+  const [showNewYearEffect, setShowNewYearEffect] = useState(false);
+  const [isManualFireworks, setIsManualFireworks] = useState(false);
 
   // 测试模式相关状态
   const [testMode, setTestMode] = useState(false);
-  const [testTime, setTestTime] = useState({ hour: 10, minute: 0 });
+  const [testTime, setTestTime] = useState({ hour: 10, minute: 0, month: 11, date: 31 });
   const [currentPreset, setCurrentPreset] = useState('morning');
 
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
+      let activeDate = now;
 
-      if (!testMode) {
-        setLocalTime(now);
-        const bjTime = getBeijingTime(now);
-        setBeijingTime(bjTime);
+      if (testMode) {
+        activeDate = new Date(now);
+        activeDate.setMonth(testTime.month);
+        activeDate.setDate(testTime.date);
+        activeDate.setHours(testTime.hour);
+        activeDate.setMinutes(testTime.minute);
+        activeDate.setSeconds(now.getSeconds());
+      }
 
-        const bjHour = bjTime.getHours();
-        const bjMinute = bjTime.getMinutes();
-        const bjSecond = bjTime.getSeconds();
+      setLocalTime(activeDate);
+      const bjTime = getBeijingTime(activeDate);
+      setBeijingTime(bjTime);
 
-        if (bjHour === 23 && bjMinute === 59) {
-          setCountdown(60 - bjSecond);
-        } else if (bjHour === 0 && bjMinute === 0 && bjSecond < 30) {
-          setShowFireworks(true);
-          setCountdown(null);
-        } else {
-          setCountdown(null);
-          if (bjSecond > 30) {
-            setShowFireworks(false);
-          }
-        }
+      const bjMonth = bjTime.getMonth(); // 0-11
+      const bjDate = bjTime.getDate();
+      const bjHour = bjTime.getHours();
+      const bjMinute = bjTime.getMinutes();
+      const bjSecond = bjTime.getSeconds();
+
+      // 新年逻辑 (12月31日 23:59 开始倒计时)
+      const isNewYearEve = bjMonth === 11 && bjDate === 31;
+      const isNewYearDay = bjMonth === 0 && bjDate === 1;
+
+      if (isNewYearEve && bjHour === 23 && bjMinute === 59) {
+        setCountdown(60 - bjSecond);
       } else {
-        // 测试模式：使用固定的测试时间
-        const testDate = new Date(now);
-        testDate.setHours(testTime.hour);
-        testDate.setMinutes(testTime.minute);
-        testDate.setSeconds(now.getSeconds());
-        setLocalTime(testDate);
-        setBeijingTime(testDate);
+        setCountdown(null);
+      }
+
+      // 烟花触发: 1月1日 00:00 ~ 01:00 (持续1小时)
+      const isCelebrating = isNewYearDay && bjHour === 0;
+
+      if (isCelebrating) {
+        if (!showFireworks) setShowFireworks(true);
+        // 新年特效仅在刚进入0点触发一次
+        if (bjMinute === 0 && bjSecond < 2 && !showNewYearEffect) {
+          setShowNewYearEffect(true);
+        }
+      } else if (!isManualFireworks && showFireworks) {
+        // 只有非测试模式下，且不在庆祝时间内，自动关闭非手动触发的烟花
+        // 并排除掉手动激发的干扰
+        setShowFireworks(false);
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [testMode, testTime]);
+  }, [testMode, testTime, showFireworks, showNewYearEffect]);
 
   // 设置测试时间
-  const setTestTimePreset = (hour, minute) => {
+  const setTestTimePreset = (hour, minute, month = 11, date = 31) => {
     setTestMode(true);
-    setTestTime({ hour, minute });
+    setTestTime({ hour, minute, month, date });
+
+    // 手动同步一下以立即更新预览
+    const now = new Date();
+    const testDate = new Date(now);
+    testDate.setMonth(month);
+    testDate.setDate(date);
+    testDate.setHours(hour);
+    testDate.setMinutes(minute);
+
+    setLocalTime(testDate);
+    setBeijingTime(getBeijingTime(testDate));
 
     // 根据时间判断预设 (冬季标准)
     const timeInMinutes = hour * 60 + minute;
@@ -81,12 +109,19 @@ export const useTime = () => {
     }
   };
 
-  // 手动触发烟花
+  // 手动触发烟花 (用于按键测试)
   const triggerFireworks = () => {
     setShowFireworks(true);
+    setIsManualFireworks(true);
     setTimeout(() => {
       setShowFireworks(false);
+      setIsManualFireworks(false);
     }, 10000); // 10秒后自动关闭
+  };
+
+  // 手动触发新年特效
+  const triggerNewYearEffect = () => {
+    setShowNewYearEffect(true);
   };
 
   // 重置为实际时间
@@ -101,10 +136,13 @@ export const useTime = () => {
     setDisplayTimezone,
     countdown,
     showFireworks,
+    showNewYearEffect,
+    setShowNewYearEffect,
     testMode,
     currentPreset,
     setTestTimePreset,
     triggerFireworks,
+    triggerNewYearEffect,
     resetToRealTime,
   };
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Sparkles, X } from 'lucide-react';
+import { Settings, Sparkles, X, PartyPopper } from 'lucide-react';
 
 const TIME_PRESETS = {
   midnight: { label: '深夜 (0:00)', hour: 0, minute: 0, icon: '🌙' },
@@ -14,7 +14,7 @@ const TIME_PRESETS = {
   night: { label: '晚上 (19:00)', hour: 19, minute: 0, icon: '🌃' },
 };
 
-export const TestPanel = ({ onTimeChange, onTriggerFireworks, currentPreset, isOpen, onClose }) => {
+export const TestPanel = ({ onTimeChange, onTriggerFireworks, onTriggerNewYear, currentPreset, isOpen, onClose }) => {
   const handlePresetChange = (presetKey) => {
     const preset = TIME_PRESETS[presetKey];
     onTimeChange(preset.hour, preset.minute);
@@ -62,8 +62,8 @@ export const TestPanel = ({ onTimeChange, onTriggerFireworks, currentPreset, isO
                 key={key}
                 onClick={() => handlePresetChange(key)}
                 className={`px-3 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 border ${currentPreset === key
-                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg'
-                    : 'bg-white/5 border-white/5 hover:bg-white/10 text-white/70'
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg'
+                  : 'bg-white/5 border-white/5 hover:bg-white/10 text-white/70'
                   }`}
               >
                 <span className="text-lg">{preset.icon}</span>
@@ -73,14 +73,22 @@ export const TestPanel = ({ onTimeChange, onTriggerFireworks, currentPreset, isO
           </div>
         </div>
 
-        {/* 烟花测试按钮 */}
-        <div className="border-t border-white/10 pt-6">
+        {/* 特效测试按钮 */}
+        <div className="border-t border-white/10 pt-6 space-y-3">
           <button
             onClick={onTriggerFireworks}
-            className="w-full bg-gradient-to-r from-pink-500 to-orange-500 text-white py-4 rounded-2xl font-black hover:brightness-110 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 shadow-xl"
+            className="w-full bg-gradient-to-r from-pink-500 to-orange-500 text-white py-3.5 rounded-2xl font-black hover:brightness-110 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 shadow-xl"
           >
-            <Sparkles className="w-6 h-6" />
+            <Sparkles className="w-5 h-5" />
             立即燃放烟花 🎆
+          </button>
+
+          <button
+            onClick={onTriggerNewYear}
+            className="w-full bg-gradient-to-r from-red-600 via-orange-600 to-yellow-600 text-white py-3.5 rounded-2xl font-black hover:brightness-110 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 shadow-xl border border-yellow-400/30"
+          >
+            <PartyPopper className="w-5 h-5" />
+            触发新年特效 🏮
           </button>
         </div>
 

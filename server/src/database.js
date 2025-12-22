@@ -22,6 +22,9 @@ db.exec(`
     ban_expires DATETIME,
     banned_by_uuid TEXT,
     banned_at DATETIME,
+    is_muted INTEGER DEFAULT 0,
+    mute_expires DATETIME,
+    muted_by_uuid TEXT,
     ip TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_login DATETIME
@@ -52,6 +55,11 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS profanity (
     word TEXT PRIMARY KEY
   );
+
+  CREATE TABLE IF NOT EXISTS global_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+  );
 `);
 
 // Migration helpers
@@ -70,6 +78,9 @@ addColumn('users', 'ban_reason', 'TEXT');
 addColumn('users', 'ban_expires', 'DATETIME');
 addColumn('users', 'banned_by_uuid', 'TEXT');
 addColumn('users', 'banned_at', 'DATETIME');
+addColumn('users', 'is_muted', 'INTEGER DEFAULT 0');
+addColumn('users', 'mute_expires', 'DATETIME');
+addColumn('users', 'muted_by_uuid', 'TEXT');
 
 // Simple hashing helper
 const salt = 'new-year-celebration-salt';
@@ -137,6 +148,16 @@ export const database = {
 
   unbanUser: (uuid) => {
     const stmt = db.prepare('UPDATE users SET is_banned = 0, ban_reason = NULL, ban_expires = NULL, banned_by_uuid = NULL, banned_at = NULL WHERE uuid = ?');
+    stmt.run(uuid);
+  },
+
+  muteUser: (uuid, expires, mutedByUuid) => {
+    const stmt = db.prepare('UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?');
+    stmt.run(expires, mutedByUuid, uuid);
+  },
+
+  unmuteUser: (uuid) => {
+    const stmt = db.prepare('UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL WHERE uuid = ?');
     stmt.run(uuid);
   },
 
@@ -230,5 +251,17 @@ export const database = {
       return database.createUser(defaultUsername, defaultEmail, defaultPassword, '127.0.0.1', 'root');
     }
     return null;
+  },
+
+  // Settings operations
+  getSetting: (key, defaultValue = null) => {
+    const stmt = db.prepare('SELECT value FROM global_settings WHERE key = ?');
+    const result = stmt.get(key);
+    return result ? result.value : defaultValue;
+  },
+
+  setSetting: (key, value) => {
+    const stmt = db.prepare('INSERT OR REPLACE INTO global_settings (key, value) VALUES (?, ?)');
+    stmt.run(key, value.toString());
   }
 };
