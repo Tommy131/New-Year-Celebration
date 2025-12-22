@@ -19,7 +19,7 @@ export const WishWall = ({
 
   useEffect(() => {
     if (currentUser && wishes.length > 0) {
-      const userHasWished = wishes.some(wish => wish.username === currentUser);
+      const userHasWished = wishes.some(wish => wish.user === currentUser);
       setHasWished(userHasWished);
     }
   }, [wishes, currentUser]);
@@ -57,7 +57,7 @@ export const WishWall = ({
         </span>
       </div>
 
-      <div className={`flex-1 min-h-0 overflow-y-auto mb-2 wish-scrollbar space-x-2 ${wishes.length > 0 ? 'space-y-4' : ''}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto mb-1 wish-scrollbar space-x-2 ${wishes.length > 0 ? 'space-y-4' : ''}`}>
         {wishes.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/30">
             <Sparkles className="w-12 h-12 mb-2 opacity-20" />
@@ -77,7 +77,7 @@ export const WishWall = ({
               >
                 <div className="flex items-center gap-2 mb-1">
                   {/* 使用统一角色徽章 */}
-                  <RoleBadge role={currentRole} size="sm" />
+                  {currentRole !== ROLES.USER && <RoleBadge role={currentRole} size="sm" />}
 
                   <span
                     className={`font-bold text-sm transition-all duration-300 ${isRoot

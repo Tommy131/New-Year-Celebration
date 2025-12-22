@@ -260,7 +260,7 @@ export const useAuth = () => {
     socket.on('success', onSuccess);
     socket.on('force_disconnect', onForceDisconnect);
     socket.on('role_updated', onRoleUpdated);
-    socket.on('user_role_changed', onUserRoleChanged); // 🔥 关键事件
+    socket.on('user_role_changed', onUserRoleChanged);
     socket.on('user_roles_list', onUserRolesList);
     socket.on('admin_profanity_list', onAdminProfanity);
     socket.on('admin_user_list', onAdminUsers);
