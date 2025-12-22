@@ -126,7 +126,7 @@ export const getButtonClass = (options = {}) => {
     fullWidth = false,
   } = options;
 
-  const baseClasses = 'flex justify-center gap-2 rounded-xl font-bold transition-all transform active:scale-95';
+  const baseClasses = 'flex justify-center items-center gap-2 rounded-xl font-bold transition-all transform active:scale-95';
 
   const variantClasses = {
     primary: 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg hover:brightness-110',

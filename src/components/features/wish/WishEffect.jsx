@@ -310,7 +310,7 @@ export const WishEffect = ({ onComplete }) => {
 
         {/* 祝福文字 */}
         {showText && (
-          <div className="animate-text-appear flex flex-col items-center justify-center text-center px-4 relative mt-5">
+          <div className="animate-text-appear flex flex-col items-center justify-center text-center px-4 relative mt-10">
             <h2 className="text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-400 to-blue-400 mb-6 animate-gradient-x whitespace-nowrap">
               ✨ 愿望已送达 ✨
             </h2>
