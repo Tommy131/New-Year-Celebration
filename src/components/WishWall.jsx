@@ -51,7 +51,7 @@ export const WishWall = ({
   };
 
   return (
-    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-2xl shadow-2xl p-4 border border-pink-500/30 flex flex-col" style={{ height: '400px' }}>
+    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-2xl shadow-2xl p-4 border border-pink-500/30 flex flex-col overflow-hidden" style={{ minHeight: '400px', maxHeight: '450px' }}>
       <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
         <Heart className="w-5 h-5 text-pink-400 fill-pink-400" />
         新年祝福墙
@@ -60,7 +60,7 @@ export const WishWall = ({
         </span>
       </div>
 
-      <div className={`flex-1 overflow-y-auto mb-3 chat-scrollbar space-x-2 ${wishes.length > 0 ? 'space-y-2' : ''}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto mb-3 wish-scrollbar ${wishes.length > 0 ? 'space-y-4' : ''}`}>
         {wishes.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/30">
             <Sparkles className="w-12 h-12 mb-2 opacity-20" />

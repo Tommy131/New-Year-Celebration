@@ -6,6 +6,7 @@ export const Modal = ({
   onClose,
   title,
   message,
+  children,
   type = 'info', // 'success', 'error', 'warning', 'info'
   autoClose = false,
   autoCloseDelay = 3000
@@ -102,37 +103,51 @@ export const Modal = ({
         {/* 关闭按钮 */}
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 text-white/60 hover:text-white transition-colors"
+          className="absolute top-4 right-4 text-white/60 hover:text-white transition-colors z-10"
         >
           <X className="w-6 h-6" />
         </button>
 
         {/* 内容区域 */}
-        <div className="p-8 text-center">
-          {/* 图标 */}
-          <div className="flex justify-center mb-4">
-            {getIcon()}
-          </div>
-
+        <div className="p-6 md:p-8">
           {/* 标题 */}
           {title && (
-            <h3 className="text-2xl font-bold text-white mb-3">
+            <h3 className="text-xl md:text-2xl font-black text-white mb-4 pr-8">
               {title}
             </h3>
           )}
 
-          {/* 消息内容 */}
-          <p className="text-white/90 text-sm leading-relaxed mb-6 whitespace-pre-wrap text-left bg-black/20 p-4 rounded-xl border border-white/5">
-            {message}
-          </p>
+          <div className="text-center">
+            {/* 图标 (如果是传统的消息模式) */}
+            {message && !children && (
+              <div className="flex justify-center mb-4">
+                {getIcon()}
+              </div>
+            )}
 
-          {/* 按钮 */}
-          <button
-            onClick={handleClose}
-            className={`w-full bg-gradient-to-r ${colors.button} text-white py-3 px-6 rounded-xl font-semibold transition-all transform hover:scale-105 shadow-lg`}
-          >
-            确定
-          </button>
+            {/* 消息内容 或 自定义子组件 */}
+            {children ? (
+              <div className="mt-2">
+                {children}
+              </div>
+            ) : (
+              message && (
+                <p className="text-white/90 text-sm leading-relaxed mb-6 whitespace-pre-wrap text-left bg-black/20 p-4 rounded-xl border border-white/5">
+                  {message}
+                </p>
+              )
+            )}
+          </div>
+
+          {/* 底部确认按钮 (如果不是自定义内容，或者需要统一按钮) */}
+          {!children && (
+            <button
+              onClick={handleClose}
+              className={`w-full bg-gradient-to-r ${colors.button} text-white py-3 px-6 rounded-xl font-semibold transition-all transform hover:scale-105 shadow-lg mt-2`}
+            >
+              确定
+            </button>
+          )}
         </div>
       </div>
     </div>

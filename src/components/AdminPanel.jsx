@@ -17,8 +17,8 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
     });
 
     const isRoot = role === 'root';
-    const bannedUsers = userList.filter(u => u.is_banned);
-    const mutedUsers = userList.filter(u => u.is_muted);
+    const bannedUsers = userList.filter(u => Number(u.is_banned) === 1 || u.is_banned === true);
+    const mutedUsers = userList.filter(u => Number(u.is_muted) === 1 || u.is_muted === true);
 
     // Sorting logic
     const sortedUserList = [...userList].sort((a, b) => {
@@ -227,12 +227,26 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                                                     <RefreshCw className="w-4 h-4 group-active/btn:rotate-180 transition-transform duration-500" />
                                                 </button>
                                             </div>
-                                            <div className="bg-black/40 p-3 rounded-lg border border-white/5 flex items-center justify-between relative z-10">
-                                                <div className="flex items-center gap-2">
-                                                    <Clock className="w-3.5 h-3.5 text-orange-400" />
-                                                    <span className="text-[10px] text-white/60 font-medium">当前状态: </span>
-                                                    <span className="text-[10px] text-orange-400 font-black animate-pulse uppercase tracking-widest bg-orange-500/10 px-2 py-0.5 rounded">禁言受限中</span>
+                                            <div className="bg-black/40 p-3 rounded-lg border border-white/5 flex flex-col gap-2 relative z-10">
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-2">
+                                                        <Clock className="w-3.5 h-3.5 text-orange-400" />
+                                                        <span className="text-[10px] text-white/60 font-medium">当前状态: </span>
+                                                        <span className="text-[10px] text-orange-400 font-black animate-pulse uppercase tracking-widest bg-orange-500/10 px-2 py-0.5 rounded">禁言受限中</span>
+                                                    </div>
+                                                    <div className="text-[10px] text-white/40">
+                                                        {user.mute_expires ? (
+                                                            <>到期: <span className="text-white/80">{new Date(user.mute_expires).toLocaleString()}</span></>
+                                                        ) : (
+                                                            '永久禁言'
+                                                        )}
+                                                    </div>
                                                 </div>
+                                                {user.muted_by_uuid && (
+                                                    <div className="text-[10px] text-white/30 italic">
+                                                        执行人: <span className="text-white/50">{user.muted_by_uuid === 'system' ? '系统自动' : (user.muted_by_name ? `@${user.muted_by_name}` : '管理人员')}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))

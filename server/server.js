@@ -130,6 +130,39 @@ const sendSystemMessage = (text) => {
 };
 // ----------------------------------
 
+const broadcastOnlineUsers = () => {
+    const onlineUuids = Array.from(activeSessions.keys());
+    const allUsers = database.getAllUsers();
+    const onlineUsers = allUsers.filter(u => onlineUuids.includes(u.uuid));
+
+    Array.from(io.sockets.sockets.values()).forEach(socket => {
+        if (socket.userData) {
+            let filtered;
+            if (socket.userData.role === 'root') {
+                filtered = onlineUsers.map(u => ({
+                    username: u.username,
+                    ip: u.ip,
+                    email: u.email,
+                    role: u.role,
+                    uuid: u.uuid
+                }));
+            } else if (socket.userData.role === 'admin') {
+                filtered = onlineUsers.map(u => ({
+                    username: u.username,
+                    ip: u.ip,
+                    role: u.role
+                }));
+            } else {
+                filtered = onlineUsers.map(u => ({
+                    username: u.username,
+                    role: u.role
+                }));
+            }
+            socket.emit('online_users_list', filtered);
+        }
+    });
+};
+
 const broadcastUserList = () => {
     const list = database.getAllUsers();
     Array.from(io.sockets.sockets.values()).forEach(socket => {
@@ -242,6 +275,8 @@ io.on('connection', (socket) => {
             broadcastUserList();
         }
 
+        broadcastOnlineUsers();
+
         // 广播用户上线事件（包含权限信息）
         io.emit('user_online', {
             userUuid: user.uuid,
@@ -311,6 +346,7 @@ io.on('connection', (socket) => {
           socket.emit('user_roles_list', { roles: getAllUserRoles() });
 
           broadcastUserList();
+          broadcastOnlineUsers();
 
           // 🆕 广播新用户上线
           io.emit('user_online', {
@@ -349,6 +385,9 @@ io.on('connection', (socket) => {
             return socket.emit('error', { message: `你已被禁言，剩余时间: ${Math.ceil((new Date(user.mute_expires) - now) / 60000)} 分钟` });
         } else {
             database.unmuteUser(user.uuid);
+            broadcastUserList();
+            broadcastUserRoles();
+            broadcastOnlineUsers();
         }
     }
 
@@ -459,6 +498,32 @@ io.on('connection', (socket) => {
     if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
     database.unbanUser(targetUuid);
     broadcastUserList();
+    broadcastUserRoles();
+  });
+
+  socket.on('admin_mute_user', ({ targetUuid, durationMins }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+
+    const target = database.getUserByUuid(targetUuid);
+    if (!target) return;
+    if (target.role === 'root') return socket.emit('error', { message: '无法禁言顶级管理员' });
+
+    const expires = new Date(Date.now() + durationMins * 60000).toISOString();
+    database.muteUser(targetUuid, expires, socket.userData.uuid);
+
+    broadcastUserList();
+    broadcastUserRoles();
+    broadcastOnlineUsers();
+    socket.emit('success', { message: '用户已成功禁言' });
+  });
+
+  socket.on('admin_unmute_user', ({ targetUuid }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+    database.unmuteUser(targetUuid);
+    broadcastUserList();
+    broadcastUserRoles();
+    broadcastOnlineUsers();
+    socket.emit('success', { message: '用户已恢复言论自由' });
   });
 
   socket.on('admin_assign_role', ({ targetUuid, role }) => {
@@ -521,6 +586,9 @@ io.on('connection', (socket) => {
         // 4️⃣ 广播更新后的权限映射
         broadcastUserRoles();
 
+        // 🆕 刷新在线用户列表（权限可能改变展示信息）
+        broadcastOnlineUsers();
+
         // 5️⃣ 确认操作成功
         socket.emit('success', {
             message: `成功将 ${targetUser.username} 设置为 ${role}`
@@ -552,6 +620,7 @@ io.on('connection', (socket) => {
 
     socketUserMap.delete(socket.id);
     io.emit('online_count', io.engine.clientsCount);
+    broadcastOnlineUsers();
 
     // Remove from game if pending
     // Remove from game only if INVITING. If PLAYING, keep them to allow reconnect (refresh).
@@ -808,6 +877,8 @@ io.on('connection', (socket) => {
         }
 
         broadcastUserRoles(); // Update badges immediately
+        broadcastUserList();  // Update admin management panel
+        broadcastOnlineUsers(); // Update online users list
 
 
         handlePlayerElimination(targetUuid);
@@ -839,40 +910,6 @@ io.on('connection', (socket) => {
 
     socket.emit('success', { message: '游戏配置已更新' });
     broadcastGameState();
-  });
-
-  socket.on('admin_mute_user', ({ targetUuid, durationMins }) => {
-    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
-    const expires = new Date(Date.now() + durationMins * 60000).toISOString();
-    database.muteUser(targetUuid, expires, socket.userData.uuid);
-    broadcastUserList();
-    broadcastUserRoles();
-    socket.emit('success', { message: '用户已成功禁言' });
-  });
-
-  socket.on('admin_unmute_user', ({ targetUuid }) => {
-    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
-    database.unmuteUser(targetUuid);
-    broadcastUserList();
-    broadcastUserRoles();
-    socket.emit('success', { message: '用户已恢复言论自由' });
-  });
-
-  socket.on('admin_ban_user', ({ targetUuid, durationMins, reason }) => {
-    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
-    const expires = new Date(Date.now() + durationMins * 60000).toISOString();
-    database.banUser(targetUuid, reason, expires, socket.userData.uuid);
-    broadcastUserList();
-    broadcastUserRoles();
-    socket.emit('success', { message: '用户已成功封印' });
-  });
-
-  socket.on('admin_unban_user', ({ targetUuid }) => {
-    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
-    database.unbanUser(targetUuid);
-    broadcastUserList();
-    broadcastUserRoles();
-    socket.emit('success', { message: '用户已解除封印' });
   });
 });
 

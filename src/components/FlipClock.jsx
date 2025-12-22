@@ -12,19 +12,25 @@ export const FlipClock = ({ displayTime }) => {
   });
 
   return (
-    <div className="flex-1 flex items-center justify-center px-4">
-      <div className="text-center">
-        <div className="flex justify-center items-center gap-2 md:gap-3 mb-4">
-          <FlipDigit value={hours[0]} />
-          <FlipDigit value={hours[1]} />
-          <span className="text-5xl md:text-7xl font-bold text-white animate-pulse mx-1">:</span>
-          <FlipDigit value={minutes[0]} />
-          <FlipDigit value={minutes[1]} />
-          <span className="text-5xl md:text-7xl font-bold text-white animate-pulse mx-1">:</span>
-          <FlipDigit value={seconds[0]} />
-          <FlipDigit value={seconds[1]} />
+    <div className="flex-1 flex items-center justify-center px-2 sm:px-4 py-4 md:py-8">
+      <div className="text-center w-full max-w-4xl">
+        <div className="flex justify-center items-center gap-1 sm:gap-2 md:gap-4 mb-4 md:mb-8">
+          <div className="flex gap-1 sm:gap-2">
+            <FlipDigit value={hours[0]} />
+            <FlipDigit value={hours[1]} />
+          </div>
+          <span className="text-3xl sm:text-5xl md:text-8xl font-black text-white/40 drop-shadow-[0_0_15px_rgba(255,255,255,0.2)] animate-pulse">:</span>
+          <div className="flex gap-1 sm:gap-2">
+            <FlipDigit value={minutes[0]} />
+            <FlipDigit value={minutes[1]} />
+          </div>
+          <span className="text-3xl sm:text-5xl md:text-8xl font-black text-white/40 drop-shadow-[0_0_15px_rgba(255,255,255,0.2)] animate-pulse">:</span>
+          <div className="flex gap-1 sm:gap-2">
+            <FlipDigit value={seconds[0]} />
+            <FlipDigit value={seconds[1]} />
+          </div>
         </div>
-        <div className="text-xl md:text-2xl text-white/90 font-semibold">
+        <div className="text-base sm:text-xl md:text-3xl text-white/60 font-black tracking-[0.2em] uppercase">
           {dateStr}
         </div>
       </div>

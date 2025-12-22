@@ -18,6 +18,7 @@ export const IdiomGame = ({
     const [idiomInput, setIdiomInput] = useState('');
     const isMyTurn = gameState.currentTurn === currentUser;
     const [timeLeft, setTimeLeft] = useState(gameState.turnTime);
+    const [assemblyTimeLeft, setAssemblyTimeLeft] = useState(gameState.assemblyTimeout || 60);
 
     useEffect(() => {
         if (gameState.state === 'PLAYING') {
@@ -28,6 +29,16 @@ export const IdiomGame = ({
             return () => clearInterval(timer);
         }
     }, [gameState.state, gameState.currentTurn, gameState.turnTime]);
+
+    useEffect(() => {
+        if (invitation) {
+            setAssemblyTimeLeft(gameState.assemblyTimeout || 60);
+            const timer = setInterval(() => {
+                setAssemblyTimeLeft(prev => (prev > 0 ? prev - 1 : 0));
+            }, 1000);
+            return () => clearInterval(timer);
+        }
+    }, [invitation, gameState.assemblyTimeout]);
 
     const handleSend = () => {
         if (idiomInput.trim().length === 4) {
@@ -71,11 +82,54 @@ export const IdiomGame = ({
     }
 
     if (invitation) {
+        const progress = (assemblyTimeLeft / (gameState.assemblyTimeout || 60)) * 100;
+
         return (
             <div className="fixed bottom-24 right-6 z-[100] w-72 animate-in slide-in-from-right-10 duration-500">
-                <div className="bg-gradient-to-br from-indigo-900/90 via-purple-900/90 to-black/90 backdrop-blur-2xl border border-white/20 rounded-3xl p-6 shadow-2xl overflow-hidden group">
+                <div className="relative bg-gradient-to-br from-indigo-900/95 via-purple-900/95 to-black/95 backdrop-blur-2xl rounded-3xl p-6 shadow-2xl overflow-hidden group border border-white/10">
+                    {/* Dynamic Progress Border */}
+                    <div className="absolute inset-0 pointer-events-none">
+                        <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <rect
+                                x="0" y="0" width="100" height="100"
+                                fill="none"
+                                stroke="url(#cardGradient)"
+                                strokeWidth="1.5"
+                                strokeDasharray="400"
+                                strokeDashoffset={400 * (1 - progress / 100)}
+                                className="transition-all duration-1000 ease-linear"
+                            />
+                            <defs>
+                                <linearGradient id="cardGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stopColor="#ec4899" />
+                                    <stop offset="50%" stopColor="#8b5cf6" />
+                                    <stop offset="100%" stopColor="#ec4899" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+
                     <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-pink-500 to-transparent animate-pulse-glow" />
-                    <Swords className="w-12 h-12 text-pink-400 mb-4 animate-pulse" />
+
+                    <div className="flex justify-between items-start mb-4">
+                        <Swords className="w-12 h-12 text-pink-400 animate-pulse" />
+
+                        {/* Countdown Display Ring */}
+                        <div className="relative flex items-center justify-center w-12 h-12">
+                            <svg className="w-full h-full -rotate-90">
+                                <circle cx="24" cy="24" r="20" stroke="rgba(255,255,255,0.1)" strokeWidth="3" fill="none" />
+                                <circle
+                                    cx="24" cy="24" r="20"
+                                    stroke="#ec4899" strokeWidth="3" fill="none"
+                                    strokeDasharray="125.6"
+                                    strokeDashoffset={125.6 * (1 - progress / 100)}
+                                    className="transition-all duration-1000 ease-linear"
+                                />
+                            </svg>
+                            <span className="absolute text-[11px] font-black text-pink-400">{assemblyTimeLeft}s</span>
+                        </div>
+                    </div>
+
                     <h3 className="text-xl font-black text-white mb-2 leading-tight">成语接龙战局<br />正式开启！</h3>
                     <p className="text-purple-200/70 text-sm mb-4">来自 <span className="text-white font-bold">{invitation.initiator}</span> 的战书，敢挑战吗？</p>
 

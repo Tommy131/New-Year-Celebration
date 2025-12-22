@@ -84,16 +84,25 @@ export const ChatRoom = ({
     setMuteModal({ show: false, userUuid: '', username: '', isMuted: false });
   };
 
-  // 获取用户的实时权限
+  // 获取用户的实时角色
   const getUserRole = (msg) => {
-    // 优先使用实时权限映射
     const realTimeData = userRolesMap && msg.user_uuid ? userRolesMap[msg.user_uuid] : null;
     if (realTimeData) {
       if (typeof realTimeData === 'object') return realTimeData.role;
       return realTimeData;
     }
-    // 降级使用消息中的权限（可能过时）
     return msg.role || 'user';
+  };
+
+  // 获取用户的实时禁言/封禁状态
+  const getUserStatus = (msg) => {
+    if (!userRolesMap || !msg.user_uuid) return { isMuted: false, isBanned: false };
+    const data = userRolesMap[msg.user_uuid];
+    if (!data || typeof data !== 'object') return { isMuted: false, isBanned: false };
+    return {
+      isMuted: !!data.is_muted,
+      isBanned: !!data.is_banned
+    };
   };
 
   // 判断是否可以封禁某用户
@@ -110,7 +119,7 @@ export const ChatRoom = ({
   };
 
   return (
-    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative" style={{ height: '400px' }}>
+    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative overflow-hidden" style={{ minHeight: '400px', maxHeight: '450px' }}>
       {/* 标题栏 */}
       <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
         <MessageCircle className="w-5 h-5" />
@@ -121,7 +130,7 @@ export const ChatRoom = ({
       </div>
 
       {/* 消息列表 */}
-      <div className={`flex-1 overflow-y-auto mb-3 chat-scrollbar space-x-2 ${messages.length > 0 ? 'space-y-2' : ''}`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto mb-3 chat-scrollbar ${messages.length > 0 ? 'space-y-2' : ''}`}>
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/50">
             <MessageCircle className="w-12 h-12 mb-2 opacity-30" />
@@ -138,12 +147,17 @@ export const ChatRoom = ({
             return (
               <div
                 key={msg.id || idx}
-                className={`backdrop-blur-sm rounded-lg p-2 shadow-sm border relative group transition-all duration-300 ${isMsgRoot
-                  ? 'bg-gradient-to-r from-yellow-500/30 via-orange-500/30 to-yellow-500/30 border-yellow-400/50 ring-1 ring-yellow-400/20'
-                  : isMsgAdmin
-                    ? 'bg-gradient-to-br from-blue-500/30 to-purple-500/30 border-white/20'
-                    : 'bg-white/5 border-white/10 hover:bg-white/10'
-                  }`}
+                className={`backdrop-blur-sm rounded-lg p-2 shadow-sm border relative group transition-all duration-300 ${(() => {
+                  const status = getUserStatus(msg);
+                  if (status.isBanned || status.isMuted) {
+                    return 'bg-white/5 border-white/5 opacity-50 grayscale-[0.8] scale-[0.98] origin-left';
+                  }
+                  return isMsgRoot
+                    ? 'bg-gradient-to-r from-yellow-500/30 via-orange-500/30 to-yellow-500/30 border-yellow-400/50 ring-1 ring-yellow-400/20'
+                    : isMsgAdmin
+                      ? 'bg-gradient-to-br from-blue-500/30 to-purple-500/30 border-white/20'
+                      : 'bg-white/5 border-white/10 hover:bg-white/10';
+                })()}`}
               >
                 <div className="flex items-center gap-2 mb-1">
                   {/* 实时权限徽章 */}
@@ -240,10 +254,10 @@ export const ChatRoom = ({
                   : "想说点什么吗?"
             }
             className={`w-full px-3 py-2 bg-black/30 backdrop-blur-sm border-2 rounded-lg focus:outline-none text-white placeholder-white/20 text-sm transition-all ${!canSendMessage
-                ? "border-white/5 opacity-50 cursor-not-allowed"
-                : gameState?.state === 'PLAYING' && gameState.currentTurn === currentUser
-                  ? "border-pink-500 shadow-[0_0_15px_rgba(236,72,153,0.3)]"
-                  : "border-white/10 focus:border-white/40"
+              ? "border-white/5 opacity-50 cursor-not-allowed"
+              : gameState?.state === 'PLAYING' && gameState.currentTurn === currentUser
+                ? "border-pink-500 shadow-[0_0_15px_rgba(236,72,153,0.3)]"
+                : "border-white/10 focus:border-white/40"
               }`}
             maxLength={200}
           />
@@ -252,8 +266,8 @@ export const ChatRoom = ({
           onClick={handleSend}
           disabled={!message.trim() || !canSendMessage}
           className={`px-3 rounded-lg transition text-sm font-medium flex items-center gap-1 ${message.trim() && canSendMessage
-              ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
-              : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
+            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
+            : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
             }`}
         >
           <Send className="w-4 h-4" />

@@ -66,7 +66,7 @@ const App = () => {
 
   const { messages, danmakus, sendMessage } = useMessages();
   const { wishes, sendWish } = useWishes();
-  const onlineCount = useOnlineCount();
+  const { count: onlineCount, onlineUsers } = useOnlineCount();
   const game = useGame(isLoggedIn);
 
   const [gradients, setGradients] = useState({
@@ -316,7 +316,9 @@ const App = () => {
               displayTimezone={displayTimezone}
               setDisplayTimezone={setDisplayTimezone}
               onlineCount={onlineCount}
+              onlineUsers={onlineUsers}
               onLogout={handleLogout}
+              userRole={role}
             />
 
             <Countdown countdown={countdown} />

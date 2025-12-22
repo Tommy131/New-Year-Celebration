@@ -188,9 +188,16 @@ export const database = {
 
   getAllUsers: () => {
     return db.prepare(`
-        SELECT u1.uuid, u1.username, u1.email, u1.role, u1.is_banned, u1.ban_reason, u1.ban_expires, u1.banned_at, u1.ip, u2.username as banned_by_name
+        SELECT
+            u1.uuid, u1.username, u1.email, u1.role,
+            u1.is_banned, u1.ban_reason, u1.ban_expires, u1.banned_at,
+            u1.is_muted, u1.mute_expires, u1.muted_by_uuid,
+            u1.ip,
+            u2.username as banned_by_name,
+            u3.username as muted_by_name
         FROM users u1
         LEFT JOIN users u2 ON u1.banned_by_uuid = u2.uuid
+        LEFT JOIN users u3 ON u1.muted_by_uuid = u3.uuid
         ORDER BY u1.created_at DESC
     `).all();
   },
