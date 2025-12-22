@@ -27,8 +27,10 @@ export const WishWall = ({
   // 获取用户的实时权限
   const getUserRole = (wish) => {
     // 优先使用实时权限映射
-    if (userRolesMap && wish.user_uuid && userRolesMap[wish.user_uuid]) {
-      return userRolesMap[wish.user_uuid];
+    const realTimeData = userRolesMap && wish.user_uuid ? userRolesMap[wish.user_uuid] : null;
+    if (realTimeData) {
+      if (typeof realTimeData === 'object') return realTimeData.role;
+      return realTimeData;
     }
     // 降级使用愿望中的权限（可能过时）
     return wish.role || 'user';

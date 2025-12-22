@@ -73,6 +73,63 @@ const io = new Server(server, {
 const activeSessions = new Map();
 const socketUserMap = new Map();
 
+// --- Idiom Solitaire Game State ---
+const GAME_STATE = {
+    IDLE: 'IDLE',
+    INVITING: 'INVITING',
+    PLAYING: 'PLAYING'
+};
+
+let gameData = {
+    state: GAME_STATE.IDLE,
+    initiator: null,
+    participants: new Map(), // uuid -> { username, socketId }
+    minPlayers: parseInt(database.getSetting('game_min_players', '10')),
+    muteDuration: parseInt(database.getSetting('game_mute_duration', '5')), // mins
+    turnTime: parseInt(database.getSetting('game_turn_time', '30')), // seconds
+    assemblyTimeout: parseInt(database.getSetting('game_assembly_timeout', '60')), // seconds
+    currentTurnIndex: -1,
+    playersList: [], // Array of UUIDs
+    lastIdiom: '',
+    lastIdiomPlayer: null,
+    timer: null,
+    timer: null,
+    votes: new Map(), // challenger -> Set of voters
+    systemMuteCounts: new Map() // uuid -> count
+};
+
+const broadcastGameState = () => {
+    const currentParticipant = gameData.playersList[gameData.currentTurnIndex] ? gameData.participants.get(gameData.playersList[gameData.currentTurnIndex]) : null;
+    io.emit('idiom_game_state', {
+        state: gameData.state,
+        playerCount: gameData.participants.size,
+        minPlayers: gameData.minPlayers,
+        currentTurn: currentParticipant ? currentParticipant.username : (gameData.state === GAME_STATE.INVITING ? '组队中...' : null),
+        lastIdiom: gameData.lastIdiom,
+        lastIdiomPlayer: gameData.lastIdiomPlayer,
+        turnTime: gameData.turnTime,
+        assemblyTimeout: gameData.assemblyTimeout,
+        assemblyTimeout: gameData.assemblyTimeout,
+        activeParticipants: Array.from(gameData.participants.keys()), // Keep UUIDs just in case
+        activeParticipantUsernames: Array.from(gameData.participants.values()).map(p => p.username), // Send USERNAMEs for easy client match
+        currentChallenge: gameData.currentChallenge || null // Send current challenge info if any
+    });
+};
+
+const sendSystemMessage = (text) => {
+    io.emit('new_message', {
+        id: 'system-' + Date.now(),
+        user: '游戏系统',
+        text: text,
+        color: '#FF4785',
+        timezone: 'SYSTEM',
+        time: new Date().toISOString(),
+        user_uuid: 'system',
+        role: 'admin'
+    });
+};
+// ----------------------------------
+
 const broadcastUserList = () => {
     const list = database.getAllUsers();
     Array.from(io.sockets.sockets.values()).forEach(socket => {
@@ -91,8 +148,13 @@ const getAllUserRoles = () => {
     const users = database.getAllUsers();
     const rolesMap = {};
     users.forEach(user => {
-        if (user.uuid && user.role) {
-            rolesMap[user.uuid] = user.role;
+        if (user.uuid) {
+            rolesMap[user.uuid] = {
+                role: user.role,
+                is_muted: !!user.is_muted,
+                is_banned: !!user.is_banned,
+                username: user.username
+            };
         }
     });
     return rolesMap;
@@ -156,6 +218,13 @@ io.on('connection', (socket) => {
 
         activeSessions.set(user.uuid, socket.id);
         socketUserMap.set(socket.id, user.uuid);
+
+    // Resume game session if applicable
+    if (gameData.participants.has(user.uuid)) {
+        gameData.participants.set(user.uuid, { username: user.username, socketId: socket.id }); // Update socketId
+    }
+
+    // Broadcast user online status
         socket.userData = user;
 
         socket.emit('login_success', {
@@ -173,13 +242,41 @@ io.on('connection', (socket) => {
             broadcastUserList();
         }
 
-        // 🆕 广播用户上线事件（包含权限信息）
+        // 广播用户上线事件（包含权限信息）
         io.emit('user_online', {
             userUuid: user.uuid,
             username: user.username,
             role: user.role,
             timestamp: new Date().toISOString()
         });
+
+        // Sync game state specifically for this user to restore UI if they are reconnecting
+        if (gameData.state !== GAME_STATE.IDLE) {
+            const currentParticipant = gameData.playersList[gameData.currentTurnIndex] ? gameData.participants.get(gameData.playersList[gameData.currentTurnIndex]) : null;
+            socket.emit('idiom_game_state', {
+                state: gameData.state,
+                playerCount: gameData.participants.size,
+                minPlayers: gameData.minPlayers,
+                currentTurn: currentParticipant ? currentParticipant.username : (gameData.state === GAME_STATE.INVITING ? '组队中...' : null),
+                lastIdiom: gameData.lastIdiom,
+                lastIdiomPlayer: gameData.lastIdiomPlayer,
+                turnTime: gameData.turnTime,
+                assemblyTimeout: gameData.assemblyTimeout,
+                activeParticipants: Array.from(gameData.participants.keys()),
+                currentChallenge: gameData.currentChallenge || null
+            });
+
+            // If in INVITING state, ensure they see the invitation explicitly if they missed the broadcast?
+            // game_state handles the UI for "Current Turn" etc if PLAYING.
+            // If INVITING, the client needs `invitation` state.
+            // idiom_game_state sets `gameState`, but useGame also has `invitation` state managed by `idiom_game_invite`.
+            if (gameData.state === GAME_STATE.INVITING) {
+                socket.emit('idiom_game_invite', {
+                    initiator: gameData.initiator ? (gameData.participants.get(gameData.initiator)?.username || 'Unknown') : 'System',
+                    minPlayers: gameData.minPlayers
+                });
+            }
+        }
 
         console.log(`✅ 用户登录: ${user.username} (${user.role})`);
     } catch (e) {
@@ -244,6 +341,25 @@ io.on('connection', (socket) => {
     if (user.is_banned) {
         socket.emit('force_disconnect', { message: '你已被封禁' });
         return socket.disconnect();
+    }
+
+    if (user.is_muted) {
+        const now = new Date();
+        if (user.mute_expires && new Date(user.mute_expires) > now) {
+            return socket.emit('error', { message: `你已被禁言，剩余时间: ${Math.ceil((new Date(user.mute_expires) - now) / 60000)} 分钟` });
+        } else {
+            database.unmuteUser(user.uuid);
+        }
+    }
+
+    // --- 在接龙期间禁言非参与者 ---
+    if (gameData.state === GAME_STATE.PLAYING) {
+        const isParticipant = gameData.participants.has(user.uuid);
+        const isTurn = gameData.playersList[gameData.currentTurnIndex] === user.uuid;
+
+        if (!isParticipant && user.role !== 'root' && user.role !== 'admin') {
+            return socket.emit('error', { message: '接龙进行中，非参与者暂时禁言' });
+        }
     }
 
     const cleanText = profanityFilter.filter(text);
@@ -436,6 +552,327 @@ io.on('connection', (socket) => {
 
     socketUserMap.delete(socket.id);
     io.emit('online_count', io.engine.clientsCount);
+
+    // Remove from game if pending
+    // Remove from game only if INVITING. If PLAYING, keep them to allow reconnect (refresh).
+    // They will be eliminated if they time out on their turn anyway.
+    if (gameData.state === GAME_STATE.INVITING) {
+        const uuid = socketUserMap.get(socket.id);
+        if (uuid && gameData.participants.has(uuid)) {
+            gameData.participants.delete(uuid);
+            broadcastGameState();
+        }
+    }
+    // Note: In PLAYING state, we DO NOT remove them.
+    // They stick around. If it's their turn and they are gone, the timer will handle it.
+  });
+
+  // --- Idiom Game Handlers ---
+  socket.on('idiom_game_initiate', () => {
+    if (!socket.userData) return;
+    if (gameData.state !== GAME_STATE.IDLE) return socket.emit('error', { message: '已有游戏正在进行中' });
+
+    gameData.state = GAME_STATE.INVITING;
+    gameData.initiator = socket.userData.uuid;
+    gameData.participants.clear();
+    gameData.participants.set(socket.userData.uuid, { username: socket.userData.username, socketId: socket.id });
+
+    io.emit('idiom_game_invite', {
+        initiator: socket.userData.username,
+        minPlayers: gameData.minPlayers
+    });
+    sendSystemMessage(`📢 ${socket.userData.username} 发起了成语接龙，集结目标：${gameData.minPlayers}人！`);
+    broadcastGameState();
+
+    // 根据配置的秒数后如果没凑齐人则取消
+    gameData.timer = setTimeout(() => {
+        if (gameData.state === GAME_STATE.INVITING) {
+            gameData.state = GAME_STATE.IDLE;
+            io.emit('idiom_game_cancelled', { message: '人数不足，接龙已取消' });
+            sendSystemMessage('⚠️ 接龙因集结人数不足已取消。');
+            broadcastGameState();
+        }
+    }, gameData.assemblyTimeout * 1000);
+  });
+
+  socket.on('idiom_game_join', () => {
+    if (!socket.userData || gameData.state !== GAME_STATE.INVITING) return;
+    if (gameData.participants.has(socket.userData.uuid)) return;
+
+    gameData.participants.set(socket.userData.uuid, { username: socket.userData.username, socketId: socket.id });
+    sendSystemMessage(`👤 ${socket.userData.username} 加入了战局！(${gameData.participants.size}/${gameData.minPlayers})`);
+    broadcastGameState();
+
+    if (gameData.participants.size >= gameData.minPlayers) {
+        startGame();
+    }
+  });
+
+  const startGame = () => {
+    if (gameData.timer) clearTimeout(gameData.timer);
+    gameData.state = GAME_STATE.PLAYING;
+    gameData.playersList = Array.from(gameData.participants.keys()).sort(() => Math.random() - 0.5);
+    gameData.currentTurnIndex = 0;
+    gameData.lastIdiom = '';
+
+    io.emit('idiom_game_started', {
+        players: Array.from(gameData.participants.values()).map(p => p.username)
+    });
+    sendSystemMessage('🎬 接龙正式开始！回合制生死战开启。');
+    startTurnTimer();
+    broadcastGameState();
+  };
+
+  const startTurnTimer = () => {
+    if (gameData.timer) clearTimeout(gameData.timer);
+    gameData.timer = setTimeout(() => {
+        // Timeout penalty
+        const currentUuid = gameData.playersList[gameData.currentTurnIndex];
+        const participant = gameData.participants.get(currentUuid);
+        if (participant) {
+            const expires = new Date(Date.now() + gameData.muteDuration * 60000).toISOString();
+            database.muteUser(currentUuid, expires, 'system');
+            io.emit('idiom_game_penalty', {
+                username: participant.username,
+                reason: '响应超时',
+                muteDuration: gameData.muteDuration
+            });
+            handlePlayerElimination(currentUuid);
+        }
+    }, gameData.turnTime * 1000);
+  };
+
+  const handlePlayerElimination = (uuid) => {
+    gameData.participants.delete(uuid);
+    gameData.playersList = gameData.playersList.filter(u => u !== uuid);
+
+    if (gameData.participants.size < 2) {
+        endGame();
+    } else {
+        if (gameData.currentTurnIndex >= gameData.playersList.length) {
+            gameData.currentTurnIndex = 0;
+        }
+        startTurnTimer();
+        broadcastGameState();
+    }
+  };
+
+  const endGame = () => {
+    if (gameData.timer) clearTimeout(gameData.timer);
+    const winnerUuid = gameData.playersList[0];
+    const winner = gameData.participants.get(winnerUuid);
+
+    io.emit('idiom_game_ended', {
+        winner: winner ? winner.username : '无'
+    });
+
+    if (winner) {
+        sendSystemMessage(`👑 战局结束！最终胜者是：${winner.username}！恭喜！`);
+    }
+
+    gameData.state = GAME_STATE.IDLE;
+    gameData.participants.clear();
+    gameData.playersList = [];
+    gameData.lastIdiom = ''; // 彻底重置首发状态
+    gameData.lastIdiomPlayer = null;
+    gameData.systemMuteCounts.clear(); // 清除累计处罚计数
+
+    // Game over: Lift all system-imposed mutes
+    database.unmuteAllSystemMutedUsers();
+    broadcastUserList(); // Update admin panel list
+    broadcastUserRoles(); // Update client-side muted badges
+
+    broadcastGameState();
+  };
+
+  socket.on('idiom_game_submit', ({ idiom }) => {
+    if (!socket.userData || gameData.state !== GAME_STATE.PLAYING) return;
+    const currentUuid = gameData.playersList[gameData.currentTurnIndex];
+    if (socket.userData.uuid !== currentUuid) return;
+
+    // 禁言检查
+    const user = database.getUserByUuid(socket.userData.uuid);
+    if (user.is_muted) {
+        const now = new Date();
+        if (user.mute_expires && new Date(user.mute_expires) > now) {
+            return socket.emit('error', { message: '你已被禁言，无法提交成语' });
+        }
+    }
+
+    // Simple validation
+    const chineseRegex = /^[\u4e00-\u9fa5]{4}$/;
+    if (!chineseRegex.test(idiom)) {
+        return socket.emit('error', { message: '请输入四字成语' });
+    }
+
+    if (gameData.lastIdiom) {
+        const lastChar = gameData.lastIdiom.slice(-1);
+        const firstChar = idiom.charAt(0);
+        if (lastChar !== firstChar) {
+            return socket.emit('error', { message: `首尾不匹配！应以「${lastChar}」开头` });
+        }
+    }
+
+    gameData.lastIdiom = idiom;
+    gameData.lastIdiomPlayer = socket.userData.username;
+    io.emit('idiom_game_correct', {
+        username: socket.userData.username,
+        idiom: idiom
+    });
+
+    nextTurn();
+  });
+
+  const nextTurn = () => {
+    gameData.currentTurnIndex = (gameData.currentTurnIndex + 1) % gameData.playersList.length;
+    startTurnTimer();
+    broadcastGameState();
+  };
+
+  socket.on('idiom_game_challenge', () => {
+    if (!socket.userData || gameData.state !== GAME_STATE.PLAYING) return;
+    if (!gameData.lastIdiom) return;
+
+    // Check if voter is a participant
+    if (!gameData.participants.has(socket.userData.uuid)) return;
+
+    const targetUuid = gameData.playersList[gameData.currentTurnIndex === 0 ? gameData.playersList.length - 1 : gameData.currentTurnIndex - 1];
+    if (socket.userData.uuid === targetUuid) return socket.emit('error', { message: '不能挑战你自己提交的成语' });
+
+    const target = gameData.participants.get(targetUuid);
+
+    const challengeData = {
+        challenger: socket.userData.username,
+        target: target.username,
+        idiom: gameData.lastIdiom
+    };
+    gameData.currentChallenge = challengeData; // Store globally for reconnection sync
+
+    io.emit('idiom_game_challenge_started', challengeData);
+
+    gameData.votes.clear();
+    // 自动投一票赞成（发起者）
+    gameData.votes.set(socket.userData.uuid, true);
+    checkVotes();
+  });
+
+  socket.on('idiom_game_vote', ({ agree }) => {
+    if (!socket.userData || gameData.state !== GAME_STATE.PLAYING) return;
+    if (!gameData.participants.has(socket.userData.uuid)) return;
+
+    // ⛔ 1. 禁止被质疑者投票
+    const targetUuid = gameData.playersList[gameData.currentTurnIndex === 0 ? gameData.playersList.length - 1 : gameData.currentTurnIndex - 1];
+    if (socket.userData.uuid === targetUuid) {
+        return socket.emit('error', { message: '作为被质疑方，你无法参与本次投票' });
+    }
+
+    gameData.votes.set(socket.userData.uuid, agree);
+    checkVotes();
+  });
+
+  const checkVotes = () => {
+    const agreeCount = Array.from(gameData.votes.values()).filter(v => v).length;
+    // 计算半数：总人数减去被质疑者（1人）的一半
+    const eligibleVoters = gameData.participants.size - 1;
+    const half = Math.floor(eligibleVoters / 2) + 1;
+
+    if (agreeCount >= half) {
+        // Challenge successful
+        const targetUuid = gameData.playersList[gameData.currentTurnIndex === 0 ? gameData.playersList.length - 1 : gameData.currentTurnIndex - 1];
+        const participant = gameData.participants.get(targetUuid);
+
+        // ⛔ 2. 累加禁言次数并判断
+        const currentCount = (gameData.systemMuteCounts.get(targetUuid) || 0) + 1;
+        gameData.systemMuteCounts.set(targetUuid, currentCount);
+
+        if (currentCount > 3) {
+             // 超过3次，永久禁言直到游戏结束（设置为极大值），并踢出
+             const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours (effectively until game end cleanup)
+             database.muteUser(targetUuid, expires, 'system');
+
+             io.emit('idiom_game_penalty', {
+                username: participant.username,
+                reason: `屡次违规（${currentCount}次），已被判定失败并踢出游戏！`,
+                muteDuration: 999
+            });
+            sendSystemMessage(`🚫 玩家 ${participant.username} 因多次违规已被系统强制请离。`);
+        } else {
+             const expires = new Date(Date.now() + gameData.muteDuration * 60000).toISOString();
+             database.muteUser(targetUuid, expires, 'system');
+
+             io.emit('idiom_game_penalty', {
+                username: participant.username,
+                reason: `成语被质疑无效 (违规 ${currentCount}/3)`,
+                muteDuration: gameData.muteDuration
+            });
+        }
+
+        broadcastUserRoles(); // Update badges immediately
+
+
+        handlePlayerElimination(targetUuid);
+        gameData.votes.clear();
+        gameData.currentChallenge = null; // Clear challenge state
+        io.emit('idiom_game_challenge_ended', { success: true }); // Notify clients to close vote UI
+    }
+  };
+
+  socket.on('admin_update_game_config', ({ minPlayers, muteDuration, turnTime, assemblyTimeout }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+
+    if (minPlayers) {
+        gameData.minPlayers = parseInt(minPlayers);
+        database.setSetting('game_min_players', minPlayers);
+    }
+    if (muteDuration) {
+        gameData.muteDuration = parseInt(muteDuration);
+        database.setSetting('game_mute_duration', muteDuration);
+    }
+    if (turnTime) {
+        gameData.turnTime = parseInt(turnTime);
+        database.setSetting('game_turn_time', turnTime);
+    }
+    if (assemblyTimeout) {
+        gameData.assemblyTimeout = parseInt(assemblyTimeout);
+        database.setSetting('game_assembly_timeout', assemblyTimeout);
+    }
+
+    socket.emit('success', { message: '游戏配置已更新' });
+    broadcastGameState();
+  });
+
+  socket.on('admin_mute_user', ({ targetUuid, durationMins }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+    const expires = new Date(Date.now() + durationMins * 60000).toISOString();
+    database.muteUser(targetUuid, expires, socket.userData.uuid);
+    broadcastUserList();
+    broadcastUserRoles();
+    socket.emit('success', { message: '用户已成功禁言' });
+  });
+
+  socket.on('admin_unmute_user', ({ targetUuid }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+    database.unmuteUser(targetUuid);
+    broadcastUserList();
+    broadcastUserRoles();
+    socket.emit('success', { message: '用户已恢复言论自由' });
+  });
+
+  socket.on('admin_ban_user', ({ targetUuid, durationMins, reason }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+    const expires = new Date(Date.now() + durationMins * 60000).toISOString();
+    database.banUser(targetUuid, reason, expires, socket.userData.uuid);
+    broadcastUserList();
+    broadcastUserRoles();
+    socket.emit('success', { message: '用户已成功封印' });
+  });
+
+  socket.on('admin_unban_user', ({ targetUuid }) => {
+    if (!socket.userData || (socket.userData.role !== 'admin' && socket.userData.role !== 'root')) return;
+    database.unbanUser(targetUuid);
+    broadcastUserList();
+    broadcastUserRoles();
+    socket.emit('success', { message: '用户已解除封印' });
   });
 });
 

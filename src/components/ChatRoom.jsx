@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, Send, Sparkles, ShieldCheck, UserX, Crown } from 'lucide-react';
+import { MessageCircle, Send, Sparkles, ShieldCheck, UserX, Crown, VolumeX, Volume2 } from 'lucide-react';
 import { formatDateTime } from '../utils/time';
 
 export const ChatRoom = ({
@@ -9,11 +9,14 @@ export const ChatRoom = ({
   displayTimezone,
   userRole,
   adminActions,
-  userRolesMap // 所有用户的实时权限映射 { userUuid: 'admin'/'root'/'user' }
+  userRolesMap,
+  gameState
 }) => {
   const [message, setMessage] = useState('');
   const [banModal, setBanModal] = useState({ show: false, userUuid: '', username: '' });
+  const [muteModal, setMuteModal] = useState({ show: false, userUuid: '', username: '', isMuted: false });
   const [banReason, setBanReason] = useState('');
+  const [muteDuration, setMuteDuration] = useState(5);
   const [banDuration, setBanDuration] = useState(24);
   const messagesEndRef = useRef(null);
 
@@ -33,7 +36,13 @@ export const ChatRoom = ({
     }
   }, [isAdmin, banModal.show]);
 
+  // Check if user can send messages during game
+  const isGameActive = gameState?.state === 'PLAYING';
+  const isMyTurn = gameState?.currentTurn === currentUser;
+  const canSendMessage = !isGameActive || isMyTurn;
+
   const handleSend = () => {
+    if (!canSendMessage) return;
     if (message.trim() && onSendMessage(message)) {
       setMessage('');
     }
@@ -59,11 +68,29 @@ export const ChatRoom = ({
     setBanReason('');
   };
 
+  const handleToggleMute = (msg) => {
+    const isMuted = userRolesMap[msg.user_uuid]?.is_muted; // Note: userRolesMap might need to store full user objects or we need another way to check mute status
+    // For now let's assume userRolesMap has it or we just show the modal
+    setMuteModal({ show: true, userUuid: msg.user_uuid, username: msg.user, isMuted: !!userRolesMap[msg.user_uuid]?.is_muted });
+  };
+
+  const confirmMute = () => {
+    adminActions.muteUser(muteModal.userUuid, muteDuration);
+    setMuteModal({ show: false, userUuid: '', username: '', isMuted: false });
+  };
+
+  const confirmUnmute = () => {
+    adminActions.unmuteUser(muteModal.userUuid);
+    setMuteModal({ show: false, userUuid: '', username: '', isMuted: false });
+  };
+
   // 获取用户的实时权限
   const getUserRole = (msg) => {
     // 优先使用实时权限映射
-    if (userRolesMap && msg.user_uuid && userRolesMap[msg.user_uuid]) {
-      return userRolesMap[msg.user_uuid];
+    const realTimeData = userRolesMap && msg.user_uuid ? userRolesMap[msg.user_uuid] : null;
+    if (realTimeData) {
+      if (typeof realTimeData === 'object') return realTimeData.role;
+      return realTimeData;
     }
     // 降级使用消息中的权限（可能过时）
     return msg.role || 'user';
@@ -138,6 +165,14 @@ export const ChatRoom = ({
                     <Sparkles className="w-3 h-3 text-blue-300" />
                   )}
 
+                  {/* 禁言状态标识 */}
+                  {userRolesMap[msg.user_uuid]?.is_muted && (
+                    <div className="flex items-center gap-1 bg-orange-600/30 border border-orange-500/50 px-1 py-0.5 rounded animate-pulse">
+                      <VolumeX className="w-2.5 h-2.5 text-orange-400" />
+                      <span className="text-[8px] text-orange-400 font-bold uppercase tracking-tighter">MUTED</span>
+                    </div>
+                  )}
+
                   <span
                     className={`font-semibold text-sm transition-all duration-300 ${isMsgRoot ? 'text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]' : ''
                       }`}
@@ -146,15 +181,24 @@ export const ChatRoom = ({
                     {msg.user} {msg.user === currentUser ? '(我)' : ''}
                   </span>
 
-                  {/* 动态显示封禁按钮 */}
+                  {/* 动态显示管理按钮 */}
                   {showBanButton && (
-                    <button
-                      onClick={() => setBanModal({ show: true, userUuid: msg.user_uuid, username: msg.user })}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-500/20 rounded text-red-400 ml-1"
-                      title={`封禁用户 (当前权限: ${currentRole})`}
-                    >
-                      <UserX className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center gap-0.5 ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button
+                        onClick={() => setBanModal({ show: true, userUuid: msg.user_uuid, username: msg.user })}
+                        className="p-1 hover:bg-red-500/20 rounded text-red-400"
+                        title="封禁用户"
+                      >
+                        <UserX className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => handleToggleMute(msg)}
+                        className="p-1 hover:bg-orange-500/20 rounded text-orange-400"
+                        title="禁言管理"
+                      >
+                        <VolumeX className="w-3 h-3" />
+                      </button>
+                    </div>
                   )}
 
                   {msg.timezone && (
@@ -177,28 +221,73 @@ export const ChatRoom = ({
       {/* 输入区域 */}
       <div className="flex gap-2 mt-auto">
         <div className="flex-1 relative">
+          {gameState?.state === 'PLAYING' && gameState.currentTurn === currentUser && (
+            <div className="absolute -top-10 left-0 right-0 animate-bounce text-center">
+              <span className="bg-pink-600 text-white text-[10px] px-3 py-1 rounded-full font-black shadow-lg">🔥 到你接龙了！请输入四字成语</span>
+            </div>
+          )}
           <input
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={handleKeyPress}
-            placeholder="想说点什么吗?"
-            className="w-full px-3 py-2 bg-black/30 backdrop-blur-sm border-2 border-white/10 rounded-lg focus:outline-none focus:border-white/40 text-white placeholder-white/20 text-sm"
+            disabled={!canSendMessage}
+            placeholder={
+              !canSendMessage
+                ? "⏸️ 游戏进行中，等待你的回合..."
+                : gameState?.state === 'PLAYING' && gameState.currentTurn === currentUser
+                  ? "在这里输入你的接龙成语..."
+                  : "想说点什么吗?"
+            }
+            className={`w-full px-3 py-2 bg-black/30 backdrop-blur-sm border-2 rounded-lg focus:outline-none text-white placeholder-white/20 text-sm transition-all ${!canSendMessage
+                ? "border-white/5 opacity-50 cursor-not-allowed"
+                : gameState?.state === 'PLAYING' && gameState.currentTurn === currentUser
+                  ? "border-pink-500 shadow-[0_0_15px_rgba(236,72,153,0.3)]"
+                  : "border-white/10 focus:border-white/40"
+              }`}
             maxLength={200}
           />
         </div>
         <button
           onClick={handleSend}
-          disabled={!message.trim()}
-          className={`px-3 rounded-lg transition text-sm font-medium flex items-center gap-1 ${message.trim()
-            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
-            : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
+          disabled={!message.trim() || !canSendMessage}
+          className={`px-3 rounded-lg transition text-sm font-medium flex items-center gap-1 ${message.trim() && canSendMessage
+              ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg hover:shadow-xl'
+              : 'bg-gray-500/30 text-white/30 cursor-not-allowed'
             }`}
         >
           <Send className="w-4 h-4" />
           发送
         </button>
       </div>
+
+      {/* Mute Modal */}
+      {isAdmin && muteModal.show && (
+        <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 rounded-2xl animate-in fade-in zoom-in duration-200">
+          <div className="bg-gray-900 border border-white/20 p-5 rounded-xl w-full max-w-xs shadow-2xl space-y-4">
+            <h3 className="text-white font-bold flex items-center gap-2">
+              <VolumeX className="text-orange-400 w-5 h-5" />
+              禁言管理: {muteModal.username}
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="text-white/60 text-[10px] uppercase font-bold block mb-1">禁言时长 (分钟)</label>
+                <input
+                  type="number"
+                  value={muteDuration}
+                  onChange={(e) => setMuteDuration(Number(e.target.value))}
+                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm"
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button onClick={() => setMuteModal({ show: false, userUuid: '', username: '', isMuted: false })} className="flex-1 px-3 py-2 rounded-lg bg-white/5 text-white text-xs">取消</button>
+                <button onClick={confirmUnmute} className="flex-1 px-3 py-2 rounded-lg bg-green-600/20 text-green-400 text-xs font-bold border border-green-500/30">解禁</button>
+                <button onClick={confirmMute} className="flex-1 px-3 py-2 rounded-lg bg-orange-600 text-white text-xs font-bold shadow-lg">禁言</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Ban Modal - 仅管理员可见 */}
       {isAdmin && banModal.show && (

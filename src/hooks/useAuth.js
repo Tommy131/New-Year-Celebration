@@ -124,10 +124,11 @@ export const useAuth = () => {
 
       if (data.userUuid) {
         setUserRolesMap(prev => {
+          const existing = prev[data.userUuid] || {};
           console.log('📊 更新自己的权限映射:', data.userUuid, data.role);
           return {
             ...prev,
-            [data.userUuid]: data.role
+            [data.userUuid]: typeof existing === 'object' ? { ...existing, role: data.role } : { role: data.role }
           };
         });
       }
@@ -156,11 +157,12 @@ export const useAuth = () => {
         return;
       }
 
-      // 立即更新权限映射
+      // 立即更新权限映射 - 智能合并，保留其他元数据
       setUserRolesMap(prev => {
+        const existing = prev[userUuid] || {};
         const updated = {
           ...prev,
-          [userUuid]: newRole
+          [userUuid]: typeof existing === 'object' ? { ...existing, role: newRole } : { role: newRole }
         };
         console.log('📊 全局权限映射已更新:', updated);
         return updated;
@@ -199,18 +201,19 @@ export const useAuth = () => {
 
       setUserList(list);
 
-      const rolesMap = {};
-      list.forEach(user => {
-        if (user.uuid && user.role) {
-          rolesMap[user.uuid] = user.role;
-        }
-      });
-
       setUserRolesMap(prev => {
-        const updated = {
-          ...prev,
-          ...rolesMap
-        };
+        const newRolesMap = {};
+        list.forEach(user => {
+          if (user.uuid) {
+            newRolesMap[user.uuid] = {
+              role: user.role,
+              is_muted: !!user.is_muted,
+              is_banned: !!user.is_banned,
+              username: user.username
+            };
+          }
+        });
+        const updated = { ...prev, ...newRolesMap };
         console.log('📊 从用户列表更新权限映射:', updated);
         return updated;
       });
@@ -223,17 +226,38 @@ export const useAuth = () => {
       console.log('👤 用户上线:', data);
 
       if (data.userUuid && data.role) {
-        setUserRolesMap(prev => ({
-          ...prev,
-          [data.userUuid]: data.role
-        }));
+        setUserRolesMap(prev => {
+          const existing = prev[data.userUuid] || {};
+          return {
+            ...prev,
+            [data.userUuid]: typeof existing === 'object' ? { ...existing, role: data.role, username: data.username } : { role: data.role, username: data.username }
+          };
+        });
       }
+    };
+
+    const onSuccess = (data) => {
+      setNotification({
+        title: '操作成功',
+        message: data.message || '指令已成功执行',
+        type: 'success'
+      });
+    };
+
+    // 添加连接/断开连接的处理器
+    const handleConnect = () => {
+      console.log('🔌 Socket 已连接:', socket.id);
+    };
+
+    const handleDisconnect = () => {
+      console.log('🔌 Socket 已断开');
     };
 
     // 监听所有事件
     socket.on('login_success', onLoginSuccess);
     socket.on('login_error', onLoginError);
     socket.on('error', onError);
+    socket.on('success', onSuccess);
     socket.on('force_disconnect', onForceDisconnect);
     socket.on('role_updated', onRoleUpdated);
     socket.on('user_role_changed', onUserRoleChanged); // 🔥 关键事件
@@ -255,6 +279,7 @@ export const useAuth = () => {
       socket.off('login_success', onLoginSuccess);
       socket.off('login_error', onLoginError);
       socket.off('error', onError);
+      socket.off('success', onSuccess);
       socket.off('force_disconnect', onForceDisconnect);
       socket.off('role_updated', onRoleUpdated);
       socket.off('user_role_changed', onUserRoleChanged);
@@ -300,6 +325,9 @@ export const useAuth = () => {
       console.log('🎯 发送权限变更请求:', { targetUuid, newRole });
       socket.emit('admin_assign_role', { targetUuid, role: newRole });
     },
+    updateGameConfig: (config) => socket.emit('admin_update_game_config', config),
+    muteUser: (targetUuid, durationMins) => socket.emit('admin_mute_user', { targetUuid, durationMins }),
+    unmuteUser: (targetUuid) => socket.emit('admin_unmute_user', { targetUuid }),
     refreshUserRoles: () => socket.emit('request_user_roles')
   };
 

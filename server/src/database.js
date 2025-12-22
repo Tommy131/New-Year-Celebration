@@ -151,7 +151,18 @@ export const database = {
     stmt.run(uuid);
   },
 
-  muteUser: (uuid, expires, mutedByUuid) => {
+  muteUser: (uuid, expires, mutedByUuid, increment_count = false) => {
+    let query = 'UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?';
+    if (increment_count) {
+      // Assuming we might have a column for this or just rely on runtime for now.
+      // But user requested "automatic determination" which implies persistence or game-session tracking.
+      // For now, let's just stick to the basic mute call here and handle logic in server.js,
+      // OR we can add a counter column if needed. Let's start with basic update.
+      // Wait, to persist "over 3 times", we need to track it.
+      // Let's add a temporary `system_mute_count` column?
+      // Or just track it in memory in server.js gameData.
+      // Let's defer database schema change and just update this signature for compatibility if needed.
+    }
     const stmt = db.prepare('UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?');
     stmt.run(expires, mutedByUuid, uuid);
   },
@@ -159,6 +170,11 @@ export const database = {
   unmuteUser: (uuid) => {
     const stmt = db.prepare('UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL WHERE uuid = ?');
     stmt.run(uuid);
+  },
+
+  unmuteAllSystemMutedUsers: () => {
+    const stmt = db.prepare("UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL WHERE is_muted = 1 AND muted_by_uuid = 'system'");
+    stmt.run();
   },
 
   getUserWithBanInfo: (uuid) => {
