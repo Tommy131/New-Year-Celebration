@@ -11,20 +11,34 @@ class SoundManager {
 
         // 预定义音效配置 (优先使用 Wikipedia/Commons 等稳定长效链接)
         this.SOUND_TYPES = {
-            SUCCESS: 'https://upload.wikimedia.org/wikipedia/commons/0/05/Beep-07.ogg',
+            // 成功 / 正向反馈
+            SUCCESS: 'https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg',
+            // 错误
             ERROR: 'https://upload.wikimedia.org/wikipedia/commons/0/05/Beep-09.ogg',
-            NOTIFICATION: 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Bell_Notification.ogg',
+            // 通知
+            NOTIFICATION: 'https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg',
+            // 彩带 / 庆祝
             CONFETTI: 'https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg',
-            CHIME: 'https://upload.wikimedia.org/wikipedia/commons/5/52/Chime_sound.ogg',
+            // 清脆提示音
+            CHIME: 'https://actions.google.com/sounds/v1/cartoon/descending_whistle_3.ogg', // 都不能放
+            // 警报
             ALERT: 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg',
-            POP: 'https://upload.wikimedia.org/wikipedia/commons/1/11/Pop_sound.ogg', // 啵的一声 (Pop)
-            WISH: 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Bell-ringing.ogg',
-            NEW_YEAR: 'https://upload.wikimedia.org/wikipedia/commons/d/df/Winter_celebration_music.ogg',
-            FIREWORKS: 'https://actions.google.com/sounds/v1/explosions/distant_artillery_explosion.ogg',
-            KEYWORD: 'https://upload.wikimedia.org/wikipedia/commons/e/e9/Success_sound_effect.ogg',
-            HEARTBEAT: 'https://upload.wikimedia.org/wikipedia/commons/a/a2/Heartbeat_Sound.ogg',
-            COUNTDOWN: 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Human_Voice_Count_Down_10_to_0.ogg', // 假设存在该链接或相似替代
-            CAMERA_SHUTTER: 'https://upload.wikimedia.org/wikipedia/commons/3/3b/Camera_shutter_click_01.ogg' // 相机快门音效
+            // 弹出 / 轻量反馈
+            POP: 'https://actions.google.com/sounds/v1/cartoon/pop.ogg',
+            // 祝福 / 许愿
+            WISH: 'https://actions.google.com/sounds/v1/cartoon/bright_bell.ogg', // 都不能放
+            // 新年 / 节庆（避免长音乐，改为节日提示）
+            NEW_YEAR: 'https://actions.google.com/sounds/v1/holiday/jingle_bells.ogg', // 都不能放
+            // 烟花（用卡通爆破，避免真实爆炸声过大）
+            FIREWORKS: 'https://actions.google.com/sounds/v1/cartoon/firework_burst.ogg', // 都不能放
+            // 关键词命中
+            KEYWORD: 'https://actions.google.com/sounds/v1/cartoon/slide_whistle_to_drum_hit.ogg', // 都不能放
+            // 心跳（用低频敲击模拟，更稳定）
+            HEARTBEAT: 'https://actions.google.com/sounds/v1/foley/heartbeat.ogg', // 都不能放
+            // 倒计时（不要用语音，浏览器最稳）
+            COUNTDOWN: 'https://actions.google.com/sounds/v1/cartoon/clock_tick.ogg', // 都不能放
+            // 相机快门
+            CAMERA_SHUTTER: 'https://actions.google.com/sounds/v1/camera/camera_shutter_click_01.ogg' // 都不能放
         };
 
         // 绑定外部 API
@@ -71,3 +85,39 @@ class SoundManager {
 }
 
 export const soundManager = new SoundManager();
+
+
+/* 测试方法
+// SoundButtons.jsx
+import React from 'react';
+import {
+  useSound
+} from './hooks/useSound';
+
+function App() {
+  const { playSuccess, playError, playNotification, playConfetti, playChime, playAlert, playPop, playWish, playNewYear, playFireworks, playKeyword, playHeartbeat, playCountdown, playCameraShutter } = useSound();
+  return (
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+        <button onClick={playSuccess}>SUCCESS</button>
+        <button onClick={playError}>ERROR</button>
+        <button onClick={playNotification}>NOTIFICATION</button>
+        <button onClick={playConfetti}>CONFETTI</button>
+        <button onClick={playChime}>CHIME</button>
+        <button onClick={playAlert}>ALERT</button>
+        <button onClick={playPop}>POP</button>
+        <button onClick={playWish}>WISH</button>
+        <button onClick={playNewYear}>NEW YEAR</button>
+        <button onClick={playFireworks}>FIREWORKS</button>
+        <button onClick={playKeyword}>KEYWORD</button>
+        <button onClick={playHeartbeat}>HEARTBEAT</button>
+        <button onClick={playCountdown}>COUNTDOWN</button>
+        <button onClick={playCameraShutter}>CAMERA</button>
+      </div>
+      <button onClick={playCountdown}>外部调用倒计时音</button>
+    </>
+  );
+}
+
+export default App;
+*/

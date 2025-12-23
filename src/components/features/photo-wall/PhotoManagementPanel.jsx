@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Search, Filter, Trash2, ShieldAlert, Eye, User, Calendar, CheckCircle2 } from 'lucide-react';
-import { secureImageService } from './services/secureImageService';
+import { X, Search, Trash2, ShieldAlert, Eye, User, Calendar, CheckCircle2 } from 'lucide-react';
 import ConfirmModal from '../../ui/common/ConfirmModal';
 
 export default function PhotoManagementPanel({
