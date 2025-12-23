@@ -30,7 +30,9 @@ export const ColorPicker = ({ value, onChange }) => {
         <div className="relative" ref={containerRef}>
             <button
                 type="button"
-                onClick={() => setShowPicker(!showPicker)}
+                onClick={() => {
+                    setShowPicker(!showPicker);
+                }}
                 className="w-full h-14 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/10 px-4 flex items-center justify-between transition-all group"
             >
                 <div className="flex items-center gap-3">

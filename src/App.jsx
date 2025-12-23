@@ -4,7 +4,10 @@ import ConnectionLostScreen from './components/ui/common/ConnectionLostScreen';
 import ConnectionRestoredScreen from './components/ui/common/ConnectionRestoredScreen';
 import { AppShell } from './components/app/AppShell';
 import { AuthPage } from './components/app/AuthPage';
-import { useAuth } from './hooks/useAuth';
+import { SecurityGuard } from './components/ui/common/SecurityGuard';
+import MusicPlayer from './components/features/music-player/MusicPlayer';
+import { useAuth } from './contexts/AuthContext';
+import { useSound } from './hooks/useSound';
 import './styles/animations.css';
 
 const App = () => {
@@ -32,6 +35,8 @@ const App = () => {
     setIsFreshLogin
   } = useAuth();
 
+  const { playConfetti, playChime, playAlert, playSuccess, playError, playNotification } = useSound();
+
   const [showRestored, setShowRestored] = useState(false);
   const hasHadConnection = useRef(false);
   const wasDropped = useRef(false);
@@ -41,11 +46,12 @@ const App = () => {
     if (isLoggedIn && isFreshLogin) {
       // Create a small delay to ensure modal animation has started
       const timer = setTimeout(() => {
+        playConfetti(); // 播放纸屑音效
         fireConfettiCannon();
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [isLoggedIn, isFreshLogin]);
+  }, [isLoggedIn, isFreshLogin, playConfetti]);
 
   const fireConfettiCannon = async () => {
     try {
@@ -77,15 +83,25 @@ const App = () => {
         origin: { x: 1, y: 1 }
       });
     } catch (err) {
-      console.info('� Confetti animation suggests: run "npm install canvas-confetti" for the full effect!');
+      console.info('🎊 Confetti animation suggests: run "npm install canvas-confetti" for the full effect!');
     }
   };
+
+  // 监听通知并播放对应音效
+  useEffect(() => {
+    if (notification) {
+      if (notification.type === 'success') playSuccess();
+      else if (notification.type === 'error') playError();
+      else playNotification();
+    }
+  }, [notification, playSuccess, playError, playNotification]);
 
   // 监听连接恢复
   useEffect(() => {
     if (isConnected) {
       if (wasDropped.current && hasHadConnection.current) {
         setShowRestored(true);
+        playChime(); // 播放恢复连接音效
         const timer = setTimeout(() => setShowRestored(false), 3000);
         wasDropped.current = false;
         return () => clearTimeout(timer);
@@ -94,13 +110,16 @@ const App = () => {
       wasDropped.current = false;
     } else {
       if (hasHadConnection.current) {
+        if (!wasDropped.current) playAlert(); // 播放失去连接音效
         wasDropped.current = true;
       }
     }
-  }, [isConnected]);
+  }, [isConnected, playChime, playAlert]);
 
   return (
     <>
+      {isLoggedIn && <MusicPlayer />}
+      <SecurityGuard userRole={role} />
       {/* Global Notifications */}
       {notification && (
         <Modal
@@ -133,6 +152,7 @@ const App = () => {
           </p>
           <button
             onClick={() => {
+              playConfetti({ volume: 0.8 }); // 再次播放
               fireConfettiCannon(); // One more burst on click
               setTimeout(() => setIsFreshLogin(false), 500);
             }}

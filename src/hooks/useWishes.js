@@ -2,14 +2,17 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
+import { useSound } from './useSound';
 
 export const useWishes = () => {
   const [wishes, setWishes] = useState([]);
+  const { playWish } = useSound();
 
   // 祝福事件处理器
   const wishEventHandlers = {
     [SOCKET_EVENTS.NEW_WISH]: (wish) => {
       setWishes(prev => [...prev, wish]);
+      playWish({ volume: 0.6 }); // 播放新祝福音效
     },
 
     [SOCKET_EVENTS.INITIAL_WISHES]: (initialWishes) => {

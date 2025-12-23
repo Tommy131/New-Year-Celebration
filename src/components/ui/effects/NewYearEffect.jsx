@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Sparkles, Star, Gift, Crown, Rocket } from 'lucide-react';
+import { useSound } from '../../../hooks/useSound';
 import './NewYearEffect.css';
 
 const EMOJI_LIST = ['🏮', '🧨', '🧧', '🎉', '🎊', '✨', '🐲', '🐉', '💰', '🍊', '🎆', '🥂'];
@@ -21,21 +22,31 @@ export const NewYearEffect = ({ onComplete }) => {
     const [emojis, setEmojis] = useState([]);
     const [blessings, setBlessings] = useState([]);
     const [showButton, setShowButton] = useState(false);
+    const { playNewYear, playFireworks, playChime } = useSound();
 
     // Use Ref to keep track of current emojis for the interval cleanup
     const emojisRef = useRef([]);
 
     useEffect(() => {
         // Stage 1: Text animations
-        const timer1 = setTimeout(() => setShowMainText(true), 500);
+        const timer1 = setTimeout(() => {
+            setShowMainText(true);
+            playNewYear(); // 播放盛大的跨年音效
+        }, 500);
+
+        const timer3 = setTimeout(() => {
+            setShowFireworks(true);
+            playFireworks({ volume: 0.8 }); // 播放烟花音效
+        }, 1000);
+
         const timer2 = setTimeout(() => setShowSubText(true), 1500);
-        const timer3 = setTimeout(() => setShowFireworks(true), 1000);
 
         // Stage 2: Scrolling blessings (start after 3 seconds)
         const blessingTimers = [];
         BLESSINGS.forEach((blessing, index) => {
             const timer = setTimeout(() => {
                 setBlessings(prev => [...prev, { text: blessing, id: index }]);
+                playChime({ volume: 0.4 }); // 每条祝福出现时播放轻微提示音
             }, 3000 + index * 1500); // 每条祝福间隔1.5秒
             blessingTimers.push(timer);
         });

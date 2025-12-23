@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { useSound } from '../../../hooks/useSound';
 
 class Firework {
   constructor(sx, sy, tx, ty) {
@@ -50,7 +51,7 @@ class Firework {
   draw(ctx) {
     ctx.beginPath();
     ctx.moveTo(this.coordinates[this.coordinates.length - 1][0],
-               this.coordinates[this.coordinates.length - 1][1]);
+      this.coordinates[this.coordinates.length - 1][1]);
     ctx.lineTo(this.x, this.y);
     ctx.strokeStyle = `hsl(${Math.random() * 360}, 100%, ${this.brightness}%)`;
     ctx.stroke();
@@ -92,7 +93,7 @@ class Particle {
   draw(ctx) {
     ctx.beginPath();
     ctx.moveTo(this.coordinates[this.coordinates.length - 1][0],
-               this.coordinates[this.coordinates.length - 1][1]);
+      this.coordinates[this.coordinates.length - 1][1]);
     ctx.lineTo(this.x, this.y);
     ctx.strokeStyle = `hsla(${this.hue}, 100%, ${this.brightness}%, ${this.alpha})`;
     ctx.stroke();
@@ -101,6 +102,7 @@ class Particle {
 
 export const Fireworks = ({ showFireworks }) => {
   const canvasRef = useRef(null);
+  const { playFireworks } = useSound();
 
   useEffect(() => {
     if (!showFireworks || !canvasRef.current) return;
@@ -115,6 +117,7 @@ export const Fireworks = ({ showFireworks }) => {
 
     const createParticles = (x, y) => {
       let particleCount = 50;
+      playFireworks({ volume: 0.2 + Math.random() * 0.3 }); // 烟花爆炸声，随机音量增加真实感
       while (particleCount--) {
         particles.push(new Particle(x, y));
       }

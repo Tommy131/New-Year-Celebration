@@ -3,7 +3,16 @@ import { Users, Globe, LogOut } from 'lucide-react';
 import { useTimezoneToggle } from './useTimezoneToggle';
 import { OnlineUsersModal } from './OnlineUsersModal';
 
-export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlineUsers = [], guestInfo = null, onLogout }) => {
+export const Header = ({
+  displayTimezone,
+  setDisplayTimezone,
+  onlineCount,
+  onlineUsers = [],
+  guestInfo = null,
+  onLogout,
+  currentView,
+  onViewChange
+}) => {
   const [showOnlineModal, setShowOnlineModal] = useState(false);
   const { label: timezoneLabel, toggle: toggleTimezone } = useTimezoneToggle(displayTimezone, setDisplayTimezone);
 
@@ -17,6 +26,28 @@ export const Header = ({ displayTimezone, setDisplayTimezone, onlineCount, onlin
           </h1>
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+            {/* Navigation */}
+            <nav className="flex items-center bg-white/5 rounded-xl p-1 border border-white/5">
+              <button
+                onClick={() => onViewChange('main')}
+                className={`px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-all ${currentView === 'main'
+                  ? 'bg-red-500 text-white shadow-lg'
+                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                主页
+              </button>
+              <button
+                onClick={() => onViewChange('photo-wall')}
+                className={`px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-all ${currentView === 'photo-wall'
+                  ? 'bg-red-500 text-white shadow-lg'
+                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                时光墙
+              </button>
+            </nav>
+
             {/* Timezone Toggle */}
             <button
               onClick={toggleTimezone}

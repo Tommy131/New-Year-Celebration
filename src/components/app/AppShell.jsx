@@ -13,6 +13,7 @@ import { KeywordEffect } from '../ui/effects/KeywordEffect';
 import { ForceLogoutHandler } from '../features/auth/ForceLogoutHandler';
 import { BackgroundLayer } from './BackgroundLayer';
 import { FloatingActionMenu } from './FloatingActionMenu';
+import PhotoWall from '../features/photo-wall/PhotoWall';
 import { isAdmin as checkIsAdmin } from '../../utils/permissions';
 import { useSkySystem } from '../../hooks/app/useSkySystem';
 import { useEffectController } from '../../hooks/app/useEffectController';
@@ -35,6 +36,7 @@ export const AppShell = ({
 }) => {
     const [showAdminPanel, setShowAdminPanel] = useState(false);
     const [showTestPanel, setShowTestPanel] = useState(false);
+    const [currentView, setCurrentView] = useState('main'); // 'main' or 'photo-wall'
 
     const {
         localTime,
@@ -159,38 +161,46 @@ export const AppShell = ({
                     onlineUsers={onlineUsers}
                     guestInfo={guestInfo}
                     onLogout={handleLogout}
+                    currentView={currentView}
+                    onViewChange={setCurrentView}
                 />
 
-                <Danmaku danmakus={danmakus} userRolesMap={userRolesMap} />
+                <div className={currentView === 'photo-wall' ? 'flex-1' : 'hidden'}>
+                    <PhotoWall />
+                </div>
 
-                {/* 倒计时或时钟显示 - 倒计时时隐藏FlipClock */}
-                {countdown !== null ? (
-                    <Countdown
-                        countdown={countdown}
-                        key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
-                    />
-                ) : (
-                    <FlipClock displayTime={displayTime} />
-                )}
+                <div className={currentView === 'main' ? 'flex-1 flex flex-col relative' : 'hidden'}>
+                    <Danmaku danmakus={danmakus} userRolesMap={userRolesMap} />
 
-                <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
-                    <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4">
-                        <ChatRoom
-                            currentUser={username}
-                            messages={messages}
-                            onSendMessage={handleSendMessage}
-                            displayTimezone={displayTimezone}
-                            userRole={role}
-                            adminActions={adminActions}
-                            userRolesMap={userRolesMap}
+                    {/* 倒计时或时钟显示 - 倒计时时隐藏FlipClock */}
+                    {countdown !== null ? (
+                        <Countdown
+                            countdown={countdown}
+                            key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
                         />
-                        <WishWall
-                            wishes={wishes}
-                            onSendWish={handleSendWish}
-                            currentUser={username}
-                            displayTimezone={displayTimezone}
-                            userRolesMap={userRolesMap}
-                        />
+                    ) : (
+                        <FlipClock displayTime={displayTime} />
+                    )}
+
+                    <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
+                        <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4">
+                            <ChatRoom
+                                currentUser={username}
+                                messages={messages}
+                                onSendMessage={handleSendMessage}
+                                displayTimezone={displayTimezone}
+                                userRole={role}
+                                adminActions={adminActions}
+                                userRolesMap={userRolesMap}
+                            />
+                            <WishWall
+                                wishes={wishes}
+                                onSendWish={handleSendWish}
+                                currentUser={username}
+                                displayTimezone={displayTimezone}
+                                userRolesMap={userRolesMap}
+                            />
+                        </div>
                     </div>
                 </div>
 

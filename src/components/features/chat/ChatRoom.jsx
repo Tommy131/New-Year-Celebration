@@ -53,7 +53,7 @@ export const ChatRoom = ({
   }, [canSendMessage, message, onSendMessage]);
 
   return (
-    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative overflow-hidden" style={{ minHeight: '400px', maxHeight: '450px' }}>
+    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative overflow-hidden" style={{ minHeight: '300px', maxHeight: '350px' }}>
       {/* Header */}
       <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
         <MessageCircle className="w-5 h-5" />

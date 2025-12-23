@@ -1,0 +1,44 @@
+import { useCallback } from 'react';
+import { soundManager } from '../services/soundManager';
+
+/**
+ * useSound - 音效调用 Hook
+ * 方便在组件中快速触发预定义音效
+ */
+export const useSound = () => {
+    const play = useCallback((soundType, options) => {
+        return soundManager.play(soundType, options);
+    }, []);
+
+    const playSuccess = useCallback(() => play('SUCCESS'), [play]);
+    const playError = useCallback(() => play('ERROR'), [play]);
+    const playNotification = useCallback(() => play('NOTIFICATION'), [play]);
+    const playConfetti = useCallback(() => play('CONFETTI'), [play]);
+    const playChime = useCallback(() => play('CHIME'), [play]);
+    const playAlert = useCallback(() => play('ALERT'), [play]);
+    const playPop = useCallback(() => play('POP'), [play]);
+    const playWish = useCallback(() => play('WISH'), [play]);
+    const playNewYear = useCallback(() => play('NEW_YEAR'), [play]);
+    const playFireworks = useCallback(() => play('FIREWORKS'), [play]);
+    const playKeyword = useCallback(() => play('KEYWORD'), [play]);
+    const playHeartbeat = useCallback(() => play('HEARTBEAT'), [play]);
+    const playCountdown = useCallback(() => play('COUNTDOWN'), [play]);
+
+    return {
+        play,
+        playSuccess,
+        playError,
+        playNotification,
+        playConfetti,
+        playChime,
+        playAlert,
+        playPop,
+        playWish,
+        playNewYear,
+        playFireworks,
+        playKeyword,
+        playHeartbeat,
+        playCountdown,
+        soundManager // 暴露原管理器以支持更高级控制
+    };
+};

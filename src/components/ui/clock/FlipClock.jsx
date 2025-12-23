@@ -12,7 +12,7 @@ export const FlipClock = ({ displayTime }) => {
   });
 
   return (
-    <div className="flex-1 flex items-center justify-center px-2 sm:px-4 py-4 md:py-8">
+    <div className="flex-1 flex items-center justify-center px-2 sm:px-4 py-2 md:py-8">
       <div className="text-center w-full max-w-4xl">
         <div className="flex justify-center items-center gap-1 sm:gap-2 md:gap-4 mb-4 md:mb-8">
           <div className="flex gap-1 sm:gap-2">

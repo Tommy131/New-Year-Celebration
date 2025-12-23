@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { getBeijingTime } from '../utils/time';
+import { useSound } from './useSound';
 
 export const useTime = () => {
   const [localTime, setLocalTime] = useState(new Date());
@@ -17,9 +18,13 @@ export const useTime = () => {
   const [currentPreset, setCurrentPreset] = useState('morning');
   const testStartTime = useRef(null); // 记录测试开始的时间戳
   const prevCountdownRef = useRef(null); // 追踪上一次的倒计时值，避免重复设置相同值
+  const countdownAudioRef = useRef(null);
+
+  const { playHeartbeat, playCountdown, soundManager } = useSound();
 
 
   useEffect(() => {
+    // 🔧 提高检测频率至 100ms，确保感知不到卡顿或跳秒
     const timer = setInterval(() => {
       const now = new Date();
       let activeDate = now;
@@ -50,7 +55,10 @@ export const useTime = () => {
 
       setLocalTime(activeDate);
       const bjTime = getBeijingTime(activeDate);
-      setBeijingTime(bjTime);
+      // 只有秒数变化时才更新北京时间 state，减少不必要的重绘
+      if (activeDate.getSeconds() !== localTime.getSeconds()) {
+        setBeijingTime(bjTime);
+      }
 
       // 🎯 根据用户选择的显示时区来触发新年特效
       // 如果用户选择本地时间，则使用本地时间触发
@@ -77,11 +85,20 @@ export const useTime = () => {
         // 计算倒计时：60秒 - 当前秒数 = 剩余秒数
         const remainingSeconds = 60 - effectSecond;
 
-        // 🔧 修复卡顿：每次都更新时间戳，即使倒计时值相同
-        // 这样可以强制Countdown组件重新渲染和动画
-        prevCountdownRef.current = remainingSeconds;
-        setCountdown(remainingSeconds);
-        setCountdownTimestamp(Date.now()); // 强制更新时间戳
+        // 🔧 只有当秒数真实变化时才更新 state，防止 100ms 频率下的重复触发
+        if (remainingSeconds !== prevCountdownRef.current) {
+          prevCountdownRef.current = remainingSeconds;
+          setCountdown(remainingSeconds);
+          setCountdownTimestamp(Date.now()); // 强制更新时间戳，驱动动画
+
+          // --- 倒计时音效逻辑 ---
+          if (remainingSeconds === 10) {
+            playCountdown();
+          } else if (remainingSeconds > 10 && remainingSeconds <= 60) {
+            // 越接近音量越大
+            playHeartbeat({ volume: 0.5 + (1 - remainingSeconds/60) * 0.5 });
+          }
+        }
       } else if (isNewYearMoment) {
         // 新年第一分钟，保持显示 countdown = 0 ("新年快乐")
         if (prevCountdownRef.current !== 0) {
@@ -112,7 +129,7 @@ export const useTime = () => {
         // 并排除掉手动激发的干扰
         setShowFireworks(false);
       }
-    }, 1000);
+    }, 100);
 
     return () => clearInterval(timer);
   }, [testMode, testTime, showFireworks, showNewYearEffect, isManualFireworks, displayTimezone]);

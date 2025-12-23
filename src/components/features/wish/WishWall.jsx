@@ -33,7 +33,7 @@ export const WishWall = ({
   }, [wishInput, onSendWish]);
 
   return (
-    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-2xl shadow-2xl p-4 border border-pink-500/30 flex flex-col overflow-hidden" style={{ minHeight: '400px', maxHeight: '450px' }}>
+    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-2xl shadow-2xl p-4 border border-pink-500/30 flex flex-col overflow-hidden" style={{ minHeight: '300px', maxHeight: '350px' }}>
       {/* Header */}
       <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
         <Heart className="w-5 h-5 text-pink-400 fill-pink-400" />

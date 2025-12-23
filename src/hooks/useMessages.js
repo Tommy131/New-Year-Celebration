@@ -2,10 +2,12 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
+import { useSound } from './useSound';
 
 export const useMessages = () => {
   const [messages, setMessages] = useState([]);
   const [danmakus, setDanmakus] = useState([]);
+  const { playPop } = useSound();
 
   // 消息事件处理器
   const messageEventHandlers = {
@@ -19,6 +21,8 @@ export const useMessages = () => {
         color: message.color,
         user: message.user
       }]);
+
+      playPop({ volume: 0.3 }); // 播放新消息音效 (较低音量避免嘈杂)
     },
 
     [SOCKET_EVENTS.INITIAL_MESSAGES]: (initialMessages) => {

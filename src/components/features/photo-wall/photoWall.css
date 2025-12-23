@@ -1,0 +1,207 @@
+.photo-wall-container {
+  width: 100%;
+  height: calc(100vh - 80px); /* Adjust for header */
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at center, rgba(30, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.6) 100%);
+  padding: 20px;
+  perspective: 2000px; /* Enhanced perspective for 3D */
+}
+
+.photo-wall {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.photo-item {
+  position: absolute;
+  cursor: grab;
+  user-select: none;
+  z-index: 10;
+  padding: 8px;
+  background: white;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* Hover effect: float up */
+.photo-item:hover {
+  transform: translate3d(var(--x, 0), var(--y, 0), 50px) rotate(var(--r, 0deg)) scale(var(--s, 1.05)) !important;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  z-index: 100;
+}
+
+/* We need to use inline styles for x,y,r,s to make the hover CSS variable trick work,
+   but for now let's just use a simple approach in the React component and standard CSS hover */
+
+.photo-item:hover {
+  z-index: 50;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+}
+
+/* Actual float up implementation */
+.photo-item:not(.fixed):hover {
+    margin-top: -5px;
+}
+
+.photo-item:active {
+  cursor: grabbing;
+  z-index: 100 !important;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+}
+
+.photo-item.mode-rotate {
+    cursor: ew-resize;
+    outline: 2px solid rgba(239, 68, 68, 0.5);
+    outline-offset: 4px;
+}
+
+.photo-item.fixed {
+  cursor: pointer;
+}
+
+.polaroid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+.rotate-indicator {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+    backdrop-filter: blur(2px);
+    border-radius: 4px;
+    z-index: 20;
+}
+
+.polaroid img {
+  width: 180px;
+  height: 180px;
+  object-fit: cover;
+  display: block;
+  border-radius: 2px;
+}
+
+.polaroid-caption {
+  font-family: 'Bradley Hand', 'cursive', 'Comic Sans MS';
+  color: #333;
+  font-size: 0.9rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-controls {
+  position: absolute;
+  bottom: -45px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(12px);
+  padding: 6px 10px;
+  border-radius: 20px;
+  opacity: 0;
+  transition: opacity 0.3s, bottom 0.3s;
+  pointer-events: none;
+  border: 1px solid rgba(255,255,255,0.1);
+  z-index: 30;
+}
+
+.photo-item:hover .photo-controls {
+  opacity: 1;
+  bottom: 8px;
+  pointer-events: all;
+}
+
+.photo-control-btn {
+  background: none;
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.photo-control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+.photo-control-btn:active {
+    transform: scale(0.9);
+}
+
+.upload-trigger {
+  position: fixed;
+  bottom: 40px;
+  right: 40px;
+  z-index: 100;
+}
+
+/* Modal styles */
+.photo-viewer-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 900px;
+}
+
+@media (min-width: 768px) {
+  .photo-viewer-modal {
+    flex-direction: row;
+  }
+}
+
+.photo-viewer-image {
+  flex: 1;
+  max-height: 70vh;
+}
+
+.photo-viewer-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.photo-viewer-info {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.comment-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 250px;
+  padding-right: 8px;
+}
+
+.comment-item {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}

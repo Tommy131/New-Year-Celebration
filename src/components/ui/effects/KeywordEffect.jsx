@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ThumbsUp, Heart, Zap } from 'lucide-react';
+import { useSound } from '../../../hooks/useSound';
 import './KeywordEffect.css';
 
 export const KeywordEffect = ({ keyword, onComplete }) => {
     const [particles, setParticles] = useState([]);
     const [isVisible, setIsVisible] = useState(true);
+    const { playKeyword } = useSound();
 
     useEffect(() => {
         // 生成粒子
@@ -16,6 +18,8 @@ export const KeywordEffect = ({ keyword, onComplete }) => {
             rotation: Math.random() * 360
         }));
         setParticles(newParticles);
+
+        playKeyword(); // 播放关键词触发音效
 
         // 🔧 设置淡出时间
         const fadeOutTimer = setTimeout(() => {

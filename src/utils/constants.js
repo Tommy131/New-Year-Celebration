@@ -141,3 +141,16 @@ export const KEYWORD_TRIGGERS = {
   '❤️': { text: '❤️', effect: 'hearts' },
   '❤': { text: '❤', effect: 'hearts' }
 };
+
+// ==================== Security Configuration ====================
+export const SECURITY = {
+  // 允许访问的域名白名单 (反扒/反克隆)
+  DOMAIN_WHITELIST: [
+    'localhost',
+    '127.0.0.1',
+    'new-year-celebration.pages.dev', // 示例域名
+    'new-year.example.com'          // 示例域名
+  ],
+  // 屏蔽调试器的间隔时间 (ms)
+  DEVTOOLS_POLLING_INTERVAL: 500,
+};
