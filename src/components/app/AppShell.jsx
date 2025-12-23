@@ -37,6 +37,7 @@ export const AppShell = ({
     const [showAdminPanel, setShowAdminPanel] = useState(false);
     const [showTestPanel, setShowTestPanel] = useState(false);
     const [currentView, setCurrentView] = useState('main'); // 'main' or 'photo-wall'
+    const [activeTab, setActiveTab] = useState('chat'); // 'chat' or 'wish' - for mobile view
 
     const {
         localTime,
@@ -183,23 +184,71 @@ export const AppShell = ({
                     )}
 
                     <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
-                        <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4">
-                            <ChatRoom
-                                currentUser={username}
-                                messages={messages}
-                                onSendMessage={handleSendMessage}
-                                displayTimezone={displayTimezone}
-                                userRole={role}
-                                adminActions={adminActions}
-                                userRolesMap={userRolesMap}
-                            />
-                            <WishWall
-                                wishes={wishes}
-                                onSendWish={handleSendWish}
-                                currentUser={username}
-                                displayTimezone={displayTimezone}
-                                userRolesMap={userRolesMap}
-                            />
+                        <div className="max-w-7xl mx-auto">
+                            {/* Mobile Tab Switcher - Only visible on small screens */}
+                            <div className="md:hidden mb-4 flex items-center justify-center gap-2">
+                                <button
+                                    onClick={() => setActiveTab('chat')}
+                                    className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${activeTab === 'chat'
+                                        ? 'bg-white/20 text-white shadow-lg'
+                                        : 'bg-white/5 text-white/60 hover:bg-white/10'
+                                        }`}
+                                >
+                                    💬 全球聊天室
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('wish')}
+                                    className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${activeTab === 'wish'
+                                        ? 'bg-gradient-to-r from-pink-500/30 to-purple-500/30 text-white shadow-lg'
+                                        : 'bg-white/5 text-white/60 hover:bg-white/10'
+                                        }`}
+                                >
+                                    💝 新年祝福墙
+                                </button>
+                            </div>
+
+                            {/* Desktop: Side by side layout */}
+                            <div className="hidden md:flex gap-4">
+                                <ChatRoom
+                                    currentUser={username}
+                                    messages={messages}
+                                    onSendMessage={handleSendMessage}
+                                    displayTimezone={displayTimezone}
+                                    userRole={role}
+                                    adminActions={adminActions}
+                                    userRolesMap={userRolesMap}
+                                />
+                                <WishWall
+                                    wishes={wishes}
+                                    onSendWish={handleSendWish}
+                                    currentUser={username}
+                                    displayTimezone={displayTimezone}
+                                    userRolesMap={userRolesMap}
+                                />
+                            </div>
+
+                            {/* Mobile: Simple toggle view */}
+                            <div className="md:hidden">
+                                {activeTab === 'chat' ? (
+                                    <ChatRoom
+                                        currentUser={username}
+                                        messages={messages}
+                                        onSendMessage={handleSendMessage}
+                                        displayTimezone={displayTimezone}
+                                        userRole={role}
+                                        adminActions={adminActions}
+                                        userRolesMap={userRolesMap}
+                                    />
+                                ) : (
+                                    <WishWall
+                                        wishes={wishes}
+                                        onSendWish={handleSendWish}
+                                        currentUser={username}
+                                        displayTimezone={displayTimezone}
+                                        userRolesMap={userRolesMap}
+                                    />
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -30,7 +30,7 @@ const MusicPlayer = () => {
         setIsExpanded, setShowPlaylist, setShowTooltip,
         togglePlay, handleProgressChange, handleVolumeChange,
         toggleMute, skipTrack, switchSide, handleMouseDown,
-        setCurrentTrack, formatTime
+        setCurrentTrack, formatTime, handleCloseTooltip
     } = controls;
 
     const positionStyles = {
@@ -55,7 +55,7 @@ const MusicPlayer = () => {
                 {showTooltip && !isExpanded && (
                     <StatusTooltip
                         position={position}
-                        onClose={() => setShowTooltip(false)}
+                        onClose={handleCloseTooltip}
                     />
                 )}
 

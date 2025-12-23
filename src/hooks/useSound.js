@@ -23,6 +23,7 @@ export const useSound = () => {
     const playKeyword = useCallback(() => play('KEYWORD'), [play]);
     const playHeartbeat = useCallback(() => play('HEARTBEAT'), [play]);
     const playCountdown = useCallback(() => play('COUNTDOWN'), [play]);
+    const playCamera = useCallback(() => play('CAMERA_SHUTTER'), [play]);
 
     return {
         play,
@@ -39,6 +40,7 @@ export const useSound = () => {
         playKeyword,
         playHeartbeat,
         playCountdown,
+        playCamera,
         soundManager // 暴露原管理器以支持更高级控制
     };
 };

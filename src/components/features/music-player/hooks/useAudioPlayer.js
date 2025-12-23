@@ -13,7 +13,11 @@ export const useAudioPlayer = (playlist) => {
     const [yPosition, setYPosition] = useState(50); // percentage from top
     const [isDragging, setIsDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-    const [showTooltip, setShowTooltip] = useState(true);
+    const [showTooltip, setShowTooltip] = useState(() => {
+        // 从 localStorage 读取用户是否已关闭过提示
+        const hasClosedTooltip = localStorage.getItem('musicPlayerTooltipClosed');
+        return hasClosedTooltip !== 'true';
+    });
 
     const audioRef = useRef(null);
 
@@ -155,6 +159,11 @@ export const useAudioPlayer = (playlist) => {
         }
     }, [isExpanded, showTooltip]);
 
+    const handleCloseTooltip = () => {
+        setShowTooltip(false);
+        localStorage.setItem('musicPlayerTooltipClosed', 'true');
+    };
+
     const formatTime = (time) => {
         if (isNaN(time)) return "0:00";
         const minutes = Math.floor(time / 60);
@@ -174,7 +183,7 @@ export const useAudioPlayer = (playlist) => {
             setIsExpanded, setShowPlaylist, setShowTooltip,
             togglePlay, handleProgressChange, handleVolumeChange,
             toggleMute, skipTrack, switchSide, handleMouseDown,
-            setCurrentTrack, formatTime
+            setCurrentTrack, formatTime, handleCloseTooltip
         },
         audioRef
     };
