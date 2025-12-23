@@ -10,6 +10,8 @@ import { AdminPanel } from '../features/admin/AdminPanel';
 import { WishEffect } from '../features/wish/WishEffect';
 import { NewYearEffect } from '../ui/effects/NewYearEffect';
 import { KeywordEffect } from '../ui/effects/KeywordEffect';
+import { NewYearWishesScroller } from '../ui/effects/NewYearWishesScroller';
+import { PhotoMemories } from '../ui/effects/PhotoMemories';
 import { ForceLogoutHandler } from '../features/auth/ForceLogoutHandler';
 import { BackgroundLayer } from './BackgroundLayer';
 import { FloatingActionMenu } from './FloatingActionMenu';
@@ -33,7 +35,8 @@ export const AppShell = ({
     adminActions,
     userRolesMap,
     setNotification,
-    handleLogout
+    handleLogout,
+    photoMemoriesDuration
 }) => {
     const [showAdminPanel, setShowAdminPanel] = useState(false);
     const [showTestPanel, setShowTestPanel] = useState(false);
@@ -60,7 +63,21 @@ export const AppShell = ({
         triggerCountdown,
     } = useTime();
 
-    const { messages, danmakus, sendMessage } = useMessages();
+    const [hasCelebratedEnded, setHasCelebratedEnded] = useState(false);
+
+    // 如果当前时间已经过了新年第一分钟，直接视为已结束初始特效
+    useEffect(() => {
+        const checkCelebrationStatus = () => {
+            const now = new Date();
+            // 如果是1月1日且分钟数大于0，说明跨年瞬间已过
+            if (now.getMonth() === 0 && now.getDate() === 1 && now.getMinutes() > 0) {
+                setHasCelebratedEnded(true);
+            }
+        };
+        checkCelebrationStatus();
+    }, []);
+
+    const { messages, danmakus, sendMessage } = useMessages(username);
     const { wishes, sendWish } = useWishes();
     const { count: onlineCount, onlineUsers, guestInfo } = useOnlineCount();
 
@@ -82,6 +99,20 @@ export const AppShell = ({
         : 'Asia/Shanghai';
 
     const isAdmin = checkIsAdmin(role);
+
+    // 判断是否在新年后一小时内
+    const isNewYearCelebrationTime = () => {
+        const effectTime = displayTimezone === 'local' ? localTime : beijingTime;
+        const month = effectTime.getMonth();
+        const date = effectTime.getDate();
+        const hour = effectTime.getHours();
+        const minute = effectTime.getMinutes();
+
+        // 1月1日 00:00 - 00:59
+        return month === 0 && date === 1 && hour === 0;
+    };
+
+    const showNewYearCelebration = isNewYearCelebrationTime();
 
     // Auto-close admin panel if role changes
     useEffect(() => {
@@ -181,7 +212,10 @@ export const AppShell = ({
 
             {/* Effects */}
             {showNewYearEffect && (
-                <NewYearEffect onComplete={() => setShowNewYearEffect(false)} />
+                <NewYearEffect onComplete={() => {
+                    setShowNewYearEffect(false);
+                    setHasCelebratedEnded(true);
+                }} />
             )}
 
             {keywordEffect && (
@@ -230,11 +264,39 @@ export const AppShell = ({
                             key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
                         />
                     ) : (
-                        <FlipClock displayTime={displayTime} />
+                        <>
+                            {/* 新年后一小时：照片回忆 - 在 FlipClock 两侧显示 */}
+                            {(showNewYearCelebration || hasCelebratedEnded) && allPhotos.length > 0 && (
+                                <>
+                                    <PhotoMemories
+                                        photos={allPhotos}
+                                        side="left"
+                                        duration={photoMemoriesDuration * 60}
+                                    />
+                                    {/* 在大屏幕上额外显示右侧的照片，小屏幕只保留一个以节省空间并防止挤占 */}
+                                    <div className="hidden md:block">
+                                        <PhotoMemories
+                                            photos={allPhotos}
+                                            side="right"
+                                            duration={photoMemoriesDuration * 60}
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            <FlipClock displayTime={displayTime} />
+                        </>
                     )}
 
                     <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
                         <div className="max-w-7xl mx-auto">
+                            {/* 新年祝福滚动 - 跨年后一小时内显示 */}
+                            {showNewYearCelebration && wishes.length > 0 && (
+                                <div className="mb-4">
+                                    <NewYearWishesScroller wishes={wishes} />
+                                </div>
+                            )}
+
                             {/* Mobile Tab Switcher - Only visible on small screens */}
                             <div className="md:hidden mb-4 flex items-center justify-center gap-2">
                                 <button

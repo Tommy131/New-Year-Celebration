@@ -18,9 +18,14 @@ export const useSound = () => {
     const playAlert = useCallback(() => play('ALERT'), [play]);
     const playPop = useCallback(() => play('POP'), [play]);
     const playWish = useCallback(() => play('WISH'), [play]);
-    const playNewYear = useCallback(() => play('NEW_YEAR'), [play]);
-    const playFireworks = useCallback(() => play('FIREWORKS'), [play]);
-    const playKeyword = useCallback(() => play('KEYWORD'), [play]);
+
+    // 新年特效：同时播放 happy-new-year 和背景音乐
+    const playNewYear = useCallback((options) => soundManager.playNewYear(options), []);
+
+    // 烟花音效：轮播播放 fireworks-1~4
+    const playFireworks = useCallback((options) => soundManager.playFireworks(options), []);
+
+    const playNice = useCallback(() => play('NICE'), [play]);
     const playHeartbeat = useCallback(() => play('HEARTBEAT'), [play]);
     const playCountdown = useCallback(() => play('COUNTDOWN'), [play]);
     const playCamera = useCallback(() => play('CAMERA_SHUTTER'), [play]);
@@ -37,7 +42,7 @@ export const useSound = () => {
         playWish,
         playNewYear,
         playFireworks,
-        playKeyword,
+        playNice,
         playHeartbeat,
         playCountdown,
         playCamera,

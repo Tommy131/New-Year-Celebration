@@ -116,7 +116,23 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
     const handleTouchStart = (e) => {
         if (e.touches.length === 2) {
             setTouchDistance(getTouchDistance(e.touches));
+        } else if (e.touches.length === 1 && scale !== 1) {
+            const touch = e.touches[0];
+            const isPhotoWall = touch.target.classList.contains('photo-wall') ||
+                touch.target.closest('.photo-wall');
+
+            if (isPhotoWall && !touch.target.classList.contains('photo-item')) {
+                setIsDragging(true);
+                setDragStart({
+                    x: touch.clientX - position.x,
+                    y: touch.clientY - position.y
+                });
+            }
         }
+    };
+
+    const handleTouchEnd = () => {
+        setIsDragging(false);
     };
 
     useEffect(() => {
@@ -130,15 +146,24 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
                 const delta = (newDistance - touchDistance) * 0.01;
                 handleZoom(delta);
                 setTouchDistance(newDistance);
+            } else if (e.touches.length === 1 && isDragging) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                setPosition({
+                    x: touch.clientX - dragStart.x,
+                    y: touch.clientY - dragStart.y
+                });
             }
         };
 
         // 添加非passive监听器
         container.addEventListener('touchmove', handleTouchMove, { passive: false });
+        container.addEventListener('touchend', handleTouchEnd);
         return () => {
             container.removeEventListener('touchmove', handleTouchMove);
+            container.removeEventListener('touchend', handleTouchEnd);
         };
-    }, [touchDistance]);
+    }, [touchDistance, isDragging, dragStart, scale]);
 
     return (
         <div className="relative w-full h-full overflow-hidden">

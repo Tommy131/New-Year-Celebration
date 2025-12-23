@@ -141,6 +141,11 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
       startX: touch.clientX,
       startY: touch.clientY
     };
+
+    // 如果可以取消，拦截默认行为，防止浏览器干扰后续拖拽
+    if (e.cancelable) {
+      e.preventDefault();
+    }
   };
 
   // 拖拽移动（触摸）
@@ -160,7 +165,10 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
         setIsDragging(true);
       }
 
-      e.preventDefault();
+      // 只有当事件是可取消的，且处于移动逻辑中时才调用 preventDefault
+      if (e.cancelable) {
+        e.preventDefault();
+      }
     }
 
     if (isDragging || hasMoved.current) {

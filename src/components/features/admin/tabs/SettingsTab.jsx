@@ -10,6 +10,7 @@ const SettingsTab = ({ isRoot, adminActions }) => {
     const [maxBannedAccountsPerIp, setMaxBannedAccountsPerIp] = useState('3');
     const [profanityMaxViolations, setProfanityMaxViolations] = useState('3');
     const [profanityMuteDuration, setProfanityMuteDuration] = useState('30');
+    const [photoMemoriesDuration, setPhotoMemoriesDuration] = useState('10');
 
     // New settings placeholders (for future or current backend features)
     const [loginMaxAttempts, setLoginMaxAttempts] = useState('5');
@@ -26,6 +27,7 @@ const SettingsTab = ({ isRoot, adminActions }) => {
                     setProfanityMaxViolations(settings.profanityMaxViolations || '3');
                     setProfanityMuteDuration(settings.profanityMuteDuration || '30');
                     setMaxBannedAccountsPerIp(settings.maxBannedAccountsPerIp || '3');
+                    setPhotoMemoriesDuration(settings.photoMemoriesDuration || '10');
 
                     if (settings.loginMaxAttempts) setLoginMaxAttempts(settings.loginMaxAttempts);
                     if (settings.chatMaxAttempts) setChatMaxAttempts(settings.chatMaxAttempts);
@@ -49,7 +51,8 @@ const SettingsTab = ({ isRoot, adminActions }) => {
             profanityMuteDuration,
             maxBannedAccountsPerIp,
             loginMaxAttempts,
-            chatMaxAttempts
+            chatMaxAttempts,
+            photoMemoriesDuration
         });
 
         setSaveStatus('✓ 所有设置已保存');
@@ -158,6 +161,28 @@ const SettingsTab = ({ isRoot, adminActions }) => {
                                         max="20"
                                         value={loginMaxAttempts}
                                         onChange={(e) => setLoginMaxAttempts(e.target.value)}
+                                        className="w-full bg-black/60 border border-white/10 rounded-xl px-4 py-2.5 text-white text-center focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-all font-mono text-lg"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white/5 p-5 rounded-2xl border border-white/10 hover:border-blue-500/30 transition-all group">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="max-w-xl">
+                                    <label className="block text-sm font-bold text-white mb-1 group-hover:text-blue-300 transition-colors">
+                                        照片记忆持续时长 (分钟)
+                                    </label>
+                                    <p className="text-xs text-white/40 leading-relaxed">
+                                        新年仪式结束后，在大屏两侧自动循环播放往期照片的总时长。
+                                    </p>
+                                </div>
+                                <div className="w-full md:w-32">
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="60"
+                                        value={photoMemoriesDuration}
+                                        onChange={(e) => setPhotoMemoriesDuration(e.target.value)}
                                         className="w-full bg-black/60 border border-white/10 rounded-xl px-4 py-2.5 text-white text-center focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition-all font-mono text-lg"
                                     />
                                 </div>

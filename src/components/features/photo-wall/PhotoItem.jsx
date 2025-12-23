@@ -257,29 +257,54 @@ export default function PhotoItem({
               {tempRotation.toFixed(0)}°
             </div>
 
-            {/* 旋转按钮 */}
+            {/* 旋转滑块 */}
+            <div className="w-full px-6">
+              <input
+                type="range"
+                min="-180"
+                max="180"
+                step="1"
+                value={tempRotation}
+                onChange={(e) => setTempRotation(parseInt(e.target.value))}
+                className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-500"
+                style={{
+                  background: tempRotation > 0
+                    ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) 50%, #ef4444 50%, #ef4444 ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) 100%)`
+                    : tempRotation < 0
+                      ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, #3b82f6 ${50 + (tempRotation / 360) * 100}%, #3b82f6 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 100%)`
+                      : 'rgba(255, 255, 255, 0.1)'
+                }}
+              />
+              <div className="flex justify-between mt-2 text-white/40 text-xs">
+                <span>-180°</span>
+                <span>0°</span>
+                <span>180°</span>
+              </div>
+            </div>
+
+            {/* 快速调节按钮 */}
             <div className="flex items-center gap-4">
               <button
                 onClick={() => handleRotate(-15)}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-6 py-3 rounded-xl transition-all border border-white/20"
+                className="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/20 text-white"
+                title="向左旋转15°"
               >
-                <RotateCcw size={20} className="text-white" />
-                <span className="text-white font-medium">向左旋转</span>
+                <RotateCcw size={20} />
               </button>
 
               <button
                 onClick={() => setTempRotation(0)}
-                className="bg-white/10 hover:bg-white/20 px-4 py-3 rounded-xl transition-all border border-white/20 text-white text-sm"
+                className="bg-white/10 hover:bg-white/20 px-6 py-3 rounded-xl transition-all border border-white/20 text-white font-medium"
               >
-                重置
+                还原角度
               </button>
 
               <button
                 onClick={() => handleRotate(15)}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-6 py-3 rounded-xl transition-all border border-white/20"
+                className="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/20 text-white"
+                title="向右旋转15°"
               >
-                <span className="text-white font-medium">向右旋转</span>
-                <RotateCw size={20} className="text-white" />
+                <RotateCw size={20} />
               </button>
             </div>
 

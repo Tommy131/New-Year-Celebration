@@ -32,7 +32,8 @@ const App = () => {
     isConnected,
     isAuthenticating,
     isFreshLogin,
-    setIsFreshLogin
+    setIsFreshLogin,
+    photoMemoriesDuration
   } = useAuth();
 
   const { playConfetti, playChime, playAlert, playSuccess, playError, playNotification } = useSound();
@@ -197,6 +198,7 @@ const App = () => {
           userRolesMap={userRolesMap}
           setNotification={setNotification}
           handleLogout={handleLogout}
+          photoMemoriesDuration={photoMemoriesDuration}
         />
       )}
     </>

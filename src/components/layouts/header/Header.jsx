@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Users, Globe, LogOut } from 'lucide-react';
 import { useTimezoneToggle } from './useTimezoneToggle';
 import { OnlineUsersModal } from './OnlineUsersModal';
+import { FloatingTooltip } from '../../ui/common/FloatingTooltip';
 
 export const Header = ({
   displayTimezone,
@@ -14,7 +15,25 @@ export const Header = ({
   onViewChange
 }) => {
   const [showOnlineModal, setShowOnlineModal] = useState(false);
+  const [showNavTooltip, setShowNavTooltip] = useState(false);
   const { label: timezoneLabel, toggle: toggleTimezone } = useTimezoneToggle(displayTimezone, setDisplayTimezone);
+
+  // 检查是否首次访问
+  useEffect(() => {
+    const hasSeenNavTooltip = localStorage.getItem('hasSeenNavTooltip');
+    if (!hasSeenNavTooltip) {
+      // 延迟显示，让用户先看到界面
+      const timer = setTimeout(() => {
+        setShowNavTooltip(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const handleCloseNavTooltip = () => {
+    setShowNavTooltip(false);
+    localStorage.setItem('hasSeenNavTooltip', 'true');
+  };
 
   return (
     <>
@@ -27,7 +46,7 @@ export const Header = ({
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
             {/* Navigation */}
-            <nav className="flex items-center bg-white/5 rounded-xl p-1 border border-white/5">
+            <nav className="flex items-center bg-white/5 rounded-xl p-1 border border-white/5 relative">
               <button
                 onClick={() => onViewChange('main')}
                 className={`px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-all ${currentView === 'main'
@@ -46,6 +65,16 @@ export const Header = ({
               >
                 时光墙
               </button>
+
+              {/* 首次访问提示 */}
+              {showNavTooltip && (
+                <FloatingTooltip
+                  message="💡 点击这里可以切换主页和时光墙哦！"
+                  onClose={handleCloseNavTooltip}
+                  position="bottom"
+                  className="top-full mt-2 left-1/2 -translate-x-1/2"
+                />
+              )}
             </nav>
 
             {/* Timezone Toggle */}

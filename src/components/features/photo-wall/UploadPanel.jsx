@@ -10,6 +10,7 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
   const [preview, setPreview] = useState(null);
   const [time, setTime] = useState(getTodayDate());
   const [thoughts, setThoughts] = useState("");
+  const [errorMsg, setErrorMsg] = useState(null);
   const fileInputRef = useRef(null);
 
   // 当打开时，确保日期重置为今天
@@ -22,6 +23,15 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
     if (selectedFile) {
+      // 校验文件类型，与后端保持一致
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(selectedFile.type)) {
+        setErrorMsg('只允许上传图片文件 (jpeg, jpg, png, gif, webp)');
+        // 清除输入框
+        e.target.value = '';
+        return;
+      }
+
       setFile(selectedFile);
       setPreview(URL.createObjectURL(selectedFile));
     }
@@ -50,75 +60,98 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title="上传美好瞬间"
-    >
-      <div className="flex flex-col gap-6 py-4">
-        <div
-          className="w-full h-48 border-2 border-dashed border-white/20 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors overflow-hidden relative"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {preview ? (
-            <>
-              <img src={preview} alt="Preview" className="w-full h-full object-cover" />
-              <button
-                className="absolute top-2 right-2 p-1 bg-black/50 rounded-full text-white"
-                onClick={(e) => { e.stopPropagation(); setPreview(null); setFile(null); }}
-              >
-                <X size={16} />
-              </button>
-            </>
-          ) : (
-            <>
-              <Upload size={32} className="text-white/40 mb-2" />
-              <span className="text-white/60">点击或拖拽上传照片</span>
-            </>
-          )}
-          <input
-            type="file"
-            ref={fileInputRef}
-            className="hidden"
-            accept="image/*"
-            onChange={handleFileChange}
-          />
-        </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄日期</label>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
+        title="上传美好瞬间"
+      >
+        <div className="flex flex-col gap-6 py-4">
+          <div
+            className="w-full h-48 border-2 border-dashed border-white/20 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors overflow-hidden relative"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {preview ? (
+              <>
+                <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+                <button
+                  className="absolute top-2 right-2 p-1 bg-black/50 rounded-full text-white"
+                  onClick={(e) => { e.stopPropagation(); setPreview(null); setFile(null); }}
+                >
+                  <X size={16} />
+                </button>
+              </>
+            ) : (
+              <>
+                <Upload size={32} className="text-white/40 mb-2" />
+                <span className="text-white/60">点击或拖拽上传照片</span>
+              </>
+            )}
             <input
-              type="date"
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50 [color-scheme:dark]"
-              value={time}
-              max={getTodayDate()}
-              onChange={e => setTime(e.target.value)}
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept="image/*"
+              onChange={handleFileChange}
             />
           </div>
-          <div>
-            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄感想</label>
-            <textarea
-              placeholder="记录下的这一刻..."
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50 h-24 resize-none"
-              value={thoughts}
-              onChange={e => setThoughts(e.target.value)}
-            />
-          </div>
-        </div>
 
-        <button
-          disabled={!file}
-          onClick={handleSubmit}
-          className={`w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${file
-            ? "bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-lg hover:opacity-90 active:scale-95"
-            : "bg-white/5 text-white/20 cursor-not-allowed"
-            }`}
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄日期</label>
+              <input
+                type="date"
+                className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50 [color-scheme:dark]"
+                value={time}
+                max={getTodayDate()}
+                onChange={e => setTime(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄感想</label>
+              <textarea
+                placeholder="记录下的这一刻..."
+                className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50 h-24 resize-none"
+                value={thoughts}
+                onChange={e => setThoughts(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <button
+            disabled={!file}
+            onClick={handleSubmit}
+            className={`w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${file
+              ? "bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-lg hover:opacity-90 active:scale-95"
+              : "bg-white/5 text-white/20 cursor-not-allowed"
+              }`}
+          >
+            <Upload size={20} />
+            发布到照片墙
+          </button>
+        </div>
+      </Modal>
+
+      {errorMsg && (
+        <Modal
+          isOpen={!!errorMsg}
+          onClose={() => setErrorMsg(null)}
+          title="上传失败"
+          type="error"
         >
-          <Upload size={20} />
-          发布到照片墙
-        </button>
-      </div>
-    </Modal>
+          <div className="py-4 text-center">
+            <p className="text-white/80 mb-6">
+              {errorMsg}
+            </p>
+            <button
+              onClick={() => setErrorMsg(null)}
+              className="w-full bg-white/10 hover:bg-white/20 text-white py-3 rounded-xl font-medium transition-all"
+            >
+              我知道了
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }

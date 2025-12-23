@@ -155,3 +155,40 @@ export const getBeijingTime = (now) => {
   const beijingOffset = 8 * 60 * 60000;
   return new Date(utc + beijingOffset);
 };
+
+// 获取距离下一个1月1日的天数
+export const getDaysToNewYear = (date) => {
+  const currentYear = date.getFullYear();
+  const nextNewYear = new Date(currentYear + 1, 0, 1);
+  const diffTime = nextNewYear - date;
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+};
+
+// 农历新年日期列表 (2025-2030)
+const LUNAR_NEW_YEAR_DATES = [
+  '2025-01-29',
+  '2026-02-17',
+  '2027-02-06',
+  '2028-01-26',
+  '2029-02-13',
+  '2030-02-03'
+];
+
+// 获取距离下一个农历新年的信息
+export const getDaysToLunarNewYear = (date) => {
+  const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+  for (const dateStr of LUNAR_NEW_YEAR_DATES) {
+    const lnyDate = new Date(dateStr);
+    if (lnyDate > today) {
+      const diffTime = lnyDate - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      return {
+        days: diffDays,
+        date: lnyDate,
+        year: lnyDate.getFullYear()
+      };
+    }
+  }
+  return null;
+};

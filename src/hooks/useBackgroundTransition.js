@@ -43,7 +43,7 @@ const App = () => {
     triggerFireworks,
   } = useTime();
 
-  const { messages, danmakus, sendMessage } = useMessages();
+  const { messages, danmakus, sendMessage } = useMessages(username);
   const { wishes, sendWish } = useWishes();
   const onlineCount = useOnlineCount();
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getBeijingTime } from '../utils/time';
 import { useSound } from './useSound';
+import { musicPlayerController } from '../services/musicPlayerController';
 
 export const useTime = () => {
   const [localTime, setLocalTime] = useState(new Date());
@@ -92,10 +93,18 @@ export const useTime = () => {
           setCountdownTimestamp(Date.now()); // 强制更新时间戳，驱动动画
 
           // --- 倒计时音效逻辑 ---
-          if (remainingSeconds === 10) {
+          // 🔧 提前1秒播放倒计时音效（补偿音频播放延迟）
+          if (remainingSeconds === 11) {
             playCountdown();
-          } else if (remainingSeconds > 10 && remainingSeconds <= 60) {
+          }
+
+          // 🔧 最后10秒同时播放心跳音效
+          if (remainingSeconds <= 10 && remainingSeconds > 0) {
             // 越接近音量越大
+            const volumeMultiplier = 1 - (remainingSeconds / 10);
+            playHeartbeat({ volume: 0.3 + volumeMultiplier * 0.5 });
+          } else if (remainingSeconds > 10 && remainingSeconds <= 60) {
+            // 10秒以上继续播放心跳，但音量较低
             playHeartbeat({ volume: 0.5 + (1 - remainingSeconds/60) * 0.5 });
           }
         }
@@ -123,6 +132,8 @@ export const useTime = () => {
         // 新年特效延迟3秒触发（等倒计时0秒动画播放完）
         if (effectMinute === 0 && effectSecond >= 3 && effectSecond < 5 && !showNewYearEffect) {
           setShowNewYearEffect(true);
+          // 🎵 播放新年庆祝背景音乐（通过 MusicPlayer）
+          musicPlayerController.playNewYearMusic();
         }
       } else if (!isManualFireworks && showFireworks) {
         // 只有非测试模式下，且不在庆祝时间内，自动关闭非手动触发的烟花

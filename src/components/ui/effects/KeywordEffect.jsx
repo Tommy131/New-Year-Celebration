@@ -6,7 +6,7 @@ import './KeywordEffect.css';
 export const KeywordEffect = ({ keyword, onComplete }) => {
     const [particles, setParticles] = useState([]);
     const [isVisible, setIsVisible] = useState(true);
-    const { playKeyword } = useSound();
+    const { playNice } = useSound();
 
     useEffect(() => {
         // 生成粒子
@@ -19,7 +19,7 @@ export const KeywordEffect = ({ keyword, onComplete }) => {
         }));
         setParticles(newParticles);
 
-        playKeyword(); // 播放关键词触发音效
+        playNice(); // 播放关键词触发音效
 
         // 🔧 设置淡出时间
         const fadeOutTimer = setTimeout(() => {

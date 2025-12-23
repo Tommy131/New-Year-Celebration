@@ -4,7 +4,7 @@ import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
 import { useSound } from './useSound';
 
-export const useMessages = () => {
+export const useMessages = (currentUsername = '') => {
   const [messages, setMessages] = useState([]);
   const [danmakus, setDanmakus] = useState([]);
   const { playPop } = useSound();
@@ -14,15 +14,24 @@ export const useMessages = () => {
     [SOCKET_EVENTS.NEW_MESSAGE]: (message) => {
       setMessages(prev => [...prev, message]);
 
+      const newId = Date.now() + Math.random();
       // 添加到弹幕
       setDanmakus(prev => [...prev, {
-        id: Date.now() + Math.random(),
+        id: newId,
         text: message.text,
         color: message.color,
         user: message.user
       }]);
 
-      playPop({ volume: 0.3 }); // 播放新消息音效 (较低音量避免嘈杂)
+      // 🕒 18秒后移除该弹幕（略长于最长动画时间16秒），防止切换视图时重播
+      setTimeout(() => {
+        setDanmakus(prev => prev.filter(dm => dm.id !== newId));
+      }, 18000);
+
+      // 🔇 只在收到其他人的消息时播放音效，自己发送的消息不播放
+      if (message.user !== currentUsername) {
+        playPop({ volume: 0.3 }); // 播放新消息音效 (较低音量避免嘈杂)
+      }
     },
 
     [SOCKET_EVENTS.INITIAL_MESSAGES]: (initialMessages) => {
@@ -32,7 +41,7 @@ export const useMessages = () => {
   };
 
   // 注册事件监听
-  useSocketEvent(messageEventHandlers, [], 'messages');
+  useSocketEvent(messageEventHandlers, [currentUsername], 'messages');
 
   const fetchedRef = useRef(false);
 

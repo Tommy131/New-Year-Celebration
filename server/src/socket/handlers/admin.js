@@ -179,7 +179,8 @@ export default function adminHandlers(io, socket) {
             profanityMuteDuration: database.getSetting('profanity_mute_duration', '30'),
             maxBannedAccountsPerIp: database.getSetting('max_banned_accounts_per_ip', '3'),
             loginMaxAttempts: database.getSetting('login_max_attempts', '5'),
-            chatMaxAttempts: database.getSetting('chat_max_attempts', '10')
+            chatMaxAttempts: database.getSetting('chat_max_attempts', '10'),
+            photoMemoriesDuration: database.getSetting('photo_memories_duration', '10')
         };
 
         if (callback) callback(settings);
@@ -196,7 +197,7 @@ export default function adminHandlers(io, socket) {
     });
 
     // 更新服务器安全设置（仅ROOT）
-    socket.on('update_server_settings', ({ profanityMaxViolations, profanityMuteDuration, maxBannedAccountsPerIp, loginMaxAttempts, chatMaxAttempts }) => {
+    socket.on('update_server_settings', ({ profanityMaxViolations, profanityMuteDuration, maxBannedAccountsPerIp, loginMaxAttempts, chatMaxAttempts, photoMemoriesDuration }) => {
         if (!socket.userData || socket.userData.role !== 'root') {
             socket.emit('error', { message: '权限不足：仅顶级管理员可修改此设置' });
             return;
@@ -207,6 +208,7 @@ export default function adminHandlers(io, socket) {
         if (maxBannedAccountsPerIp !== undefined) database.setSetting('max_banned_accounts_per_ip', maxBannedAccountsPerIp.toString());
         if (loginMaxAttempts !== undefined) database.setSetting('login_max_attempts', loginMaxAttempts.toString());
         if (chatMaxAttempts !== undefined) database.setSetting('chat_max_attempts', chatMaxAttempts.toString());
+        if (photoMemoriesDuration !== undefined) database.setSetting('photo_memories_duration', photoMemoriesDuration.toString());
 
         // 立即同步频率限制器
         syncRateLimiters(database);
@@ -219,7 +221,8 @@ export default function adminHandlers(io, socket) {
             profanityMuteDuration,
             maxBannedAccountsPerIp,
             loginMaxAttempts,
-            chatMaxAttempts
+            chatMaxAttempts,
+            photoMemoriesDuration
         });
     });
 

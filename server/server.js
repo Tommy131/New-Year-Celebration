@@ -60,6 +60,11 @@ if (!database.getSetting('profanity_mute_duration')) {
     database.setSetting('profanity_mute_duration', '30');
 }
 
+// 2.3 初始化照片记忆持续时长
+if (!database.getSetting('photo_memories_duration')) {
+    database.setSetting('photo_memories_duration', '10');
+}
+
 // 3. 全局中间件
 const allowedOrigins = [
   'http://localhost:5173',
@@ -92,49 +97,56 @@ app.use('/uploads', express.static(join(__dirname, 'uploads')));
 // 6. 照片上传路由
 import { photoUpload } from './src/utils/photoUpload.js';
 
-app.post('/api/upload-photo', photoUpload.single('photo'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: '没有上传文件' });
+app.post('/api/upload-photo', (req, res) => {
+  photoUpload.single('photo')(req, res, (err) => {
+    if (err) {
+      // 捕获 multer 错误（包括文件过滤器抛出的错误）
+      return res.status(400).json({ error: err.message });
     }
 
-    // 1. 计算文件 MD5
-    const fileBuffer = fs.readFileSync(req.file.path);
-    const hashSum = crypto.createHash('md5');
-    hashSum.update(fileBuffer);
-    const md5 = hashSum.digest('hex');
-
-    // 2. 检查数据库中是否存在相同 MD5 的照片
-    const existingPhoto = database.getPhotoByMd5(md5);
-    if (existingPhoto) {
-      // 如果存在，删除新上传的文件，直接使用旧照片
-      try {
-        fs.unlinkSync(req.file.path);
-      } catch (e) {
-        console.error('Error deleting duplicate file:', e);
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: '没有上传文件' });
       }
 
-      return res.json({
-        success: true,
-        url: existingPhoto.url,
-        filename: path.basename(existingPhoto.url),
-        md5: md5,
-        isDuplicate: true
-      });
-    }
+      // 1. 计算文件 MD5
+      const fileBuffer = fs.readFileSync(req.file.path);
+      const hashSum = crypto.createHash('md5');
+      hashSum.update(fileBuffer);
+      const md5 = hashSum.digest('hex');
 
-    // 正常返回文件URL和MD5
-    const fileUrl = `/uploads/photos/${req.file.filename}`;
-    res.json({
-      success: true,
-      url: fileUrl,
-      filename: req.file.filename,
-      md5: md5
-    });
-  } catch (error) {
-    console.error('Upload error:', error);
-    res.status(500).json({ error: '上传失败' });
-  }
+      // 2. 检查数据库中是否存在相同 MD5 的照片
+      const existingPhoto = database.getPhotoByMd5(md5);
+      if (existingPhoto) {
+        // 如果存在，删除新上传的文件，直接使用旧照片
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (e) {
+          console.error('Error deleting duplicate file:', e);
+        }
+
+        return res.json({
+          success: true,
+          url: existingPhoto.url,
+          filename: path.basename(existingPhoto.url),
+          md5: md5,
+          isDuplicate: true
+        });
+      }
+
+      // 正常返回文件URL和MD5
+      const fileUrl = `/uploads/photos/${req.file.filename}`;
+      res.json({
+        success: true,
+        url: fileUrl,
+        filename: req.file.filename,
+        md5: md5
+      });
+    } catch (error) {
+      console.error('Upload error:', error);
+      res.status(500).json({ error: '上传失败' });
+    }
+  });
 });
 
 // 7. Socket.io 初始化

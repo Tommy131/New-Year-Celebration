@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Music, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import PlayerControls from './components/PlayerControls';
@@ -6,14 +6,13 @@ import ProgressBar from './components/ProgressBar';
 import VolumeControl from './components/VolumeControl';
 import PlaylistContent from './components/PlaylistContent';
 import StatusTooltip from './components/StatusTooltip';
+import { musicPlayerController } from '../../../services/musicPlayerController';
+
+import celebrationBgMusic from '../../../assets/sounds/celebration.mp3';
 
 const PLAYLIST = [
-    { title: "夏日清晨", artist: "纯音乐", duration: "3:45" },
-    { title: "星空物语", artist: "轻音乐", duration: "4:20" },
-    { title: "雨后彩虹", artist: "钢琴曲", duration: "3:12" },
-    { title: "梦境漫步", artist: "放松音乐", duration: "5:00" },
-    { title: "晨光微露", artist: "古典音乐", duration: "4:15" },
-    { title: "海浪之歌", artist: "自然音效", duration: "6:30" }
+    { title: "新年庆祝", artist: "节日音乐", duration: "2:40", src: celebrationBgMusic },
+    { title: "夏日清晨", artist: "纯音乐", duration: "3:45", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
 ];
 
 const MusicPlayer = () => {
@@ -33,6 +32,33 @@ const MusicPlayer = () => {
         setCurrentTrack, formatTime, handleCloseTooltip
     } = controls;
 
+    // 注册到全局控制器，允许外部控制播放
+    useEffect(() => {
+        const unregister = musicPlayerController.register({
+            playNewYearMusic: () => {
+                // 切换到第一首（新年庆祝音乐）并播放
+                setCurrentTrack(0);
+                setTimeout(() => {
+                    if (audioRef.current) {
+                        audioRef.current.play().catch(err => console.error("播放失败:", err));
+                    }
+                }, 100);
+            },
+            pause: () => {
+                if (audioRef.current && isPlaying) {
+                    audioRef.current.pause();
+                }
+            },
+            play: () => {
+                if (audioRef.current && !isPlaying) {
+                    audioRef.current.play().catch(err => console.error("播放失败:", err));
+                }
+            }
+        });
+
+        return unregister;
+    }, [setCurrentTrack, audioRef, isPlaying]);
+
     const positionStyles = {
         left: position === 'left' ? (isExpanded ? '0' : '-320px') : 'auto',
         right: position === 'right' ? (isExpanded ? '0' : '-320px') : 'auto',
@@ -41,7 +67,10 @@ const MusicPlayer = () => {
 
     return (
         <div className="music-player-container pointer-events-none fixed inset-0 z-50 overflow-hidden">
-            <audio ref={audioRef} src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" />
+            <audio
+                ref={audioRef}
+                src={PLAYLIST[currentTrack]?.src}
+            />
 
             {/* 迷你播放器 (Widget) */}
             <div

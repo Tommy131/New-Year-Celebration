@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ShieldAlert, Settings, Plus, X as CloseIcon, Move } from 'lucide-react';
+import { ShieldAlert, Settings, Plus, X as CloseIcon, Move, Volume2, VolumeX } from 'lucide-react';
+import { soundManager } from '../../services/soundManager';
 
 export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
     const [isFabOpen, setIsFabOpen] = useState(false);
+    const [isSoundMuted, setIsSoundMuted] = useState(() => soundManager.isMuted);
     const [position, setPosition] = useState(() => {
         // 从localStorage恢复位置，或使用默认位置
         const saved = localStorage.getItem('fab-position');
@@ -22,8 +24,19 @@ export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
         setIsFabOpen(false);
     };
 
+    const handleSoundToggle = () => {
+        const newMutedState = !isSoundMuted;
+        soundManager.setMuted(newMutedState);
+        setIsSoundMuted(newMutedState);
+    };
+
     // 开始拖动
     const handleDragStart = (e) => {
+        // 🔒 展开状态时禁止拖拽
+        if (isFabOpen) {
+            return;
+        }
+
         // 阻止点击事件
         e.stopPropagation();
 
@@ -86,11 +99,12 @@ export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
         }
     }, [isDragging, position]);
 
-    // 窗口大小变化时调整位置
+    // 窗口大小变化时调整位置（只响应真正的窗口大小改变）
     useEffect(() => {
         const handleResize = () => {
-            const maxX = window.innerWidth - 80;
-            const maxY = window.innerHeight - 80;
+            const buttonSize = 60;
+            const maxX = window.innerWidth - buttonSize - 20;
+            const maxY = window.innerHeight - buttonSize - 20;
 
             setPosition(prev => ({
                 x: Math.min(prev.x, maxX),
@@ -100,7 +114,27 @@ export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
 
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, []);
+    }, []); // 不依赖 isFabOpen，只在窗口真正改变大小时触发
+
+    // 菜单展开时调整位置，防止溢出（收起时不调整）
+    useEffect(() => {
+        if (!isFabOpen) {
+            // 收起状态，不做任何调整
+            return;
+        }
+
+        // 只在展开时检查并调整位置
+        const menuWidth = 280;
+        const menuHeight = isAdmin ? 250 : 100;
+
+        const maxX = window.innerWidth - menuWidth - 20;
+        const maxY = window.innerHeight - menuHeight - 20;
+
+        setPosition(prev => ({
+            x: Math.min(prev.x, maxX),
+            y: Math.min(prev.y, maxY)
+        }));
+    }, [isFabOpen, isAdmin]);
 
     return (
         <div
@@ -109,11 +143,33 @@ export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
             style={{
                 left: `${position.x}px`,
                 top: `${position.y}px`,
-                cursor: isDragging ? 'grabbing' : 'grab'
+                cursor: isFabOpen
+                    ? 'default'
+                    : (isDragging ? 'grabbing' : 'grab')
             }}
         >
             {isFabOpen && (
                 <div className="flex flex-col items-end gap-3 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    {/* 音效开关 - 所有用户可用 */}
+                    <div className="flex items-center gap-3 group">
+                        <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                            {isSoundMuted ? '开启音效' : '关闭音效'}
+                        </span>
+                        <button
+                            onClick={handleSoundToggle}
+                            className={`${isSoundMuted
+                                ? 'bg-gray-600 hover:bg-gray-500'
+                                : 'bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700'
+                                } text-white p-3 rounded-2xl shadow-2xl transition-all transform hover:scale-110 border border-white/30`}
+                        >
+                            {isSoundMuted ? (
+                                <VolumeX className="w-6 h-6" />
+                            ) : (
+                                <Volume2 className="w-6 h-6" />
+                            )}
+                        </button>
+                    </div>
+
                     {isAdmin && (
                         <div className="flex items-center gap-3 group">
                             <span className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-md border border-white/20 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">管理后台</span>
@@ -149,25 +205,28 @@ export const FloatingActionMenu = ({ isAdmin, onOpenAdmin, onOpenTest }) => {
                         setIsFabOpen(!isFabOpen);
                     }
                 }}
-                className={`p-5 rounded-[2rem] shadow-2xl transition-all transform hover:scale-110 active:scale-95 border border-white/30 backdrop-blur-md relative group ${isDragging ? '' : 'animate-fab-float'
+                className={`${isFabOpen ? 'p-3' : 'p-3'
+                    } rounded-2xl shadow-2xl transition-all transform hover:scale-110 active:scale-95 border border-white/30 backdrop-blur-md relative group ${isDragging ? '' : 'animate-fab-float'
                     } ${isFabOpen
                         ? 'bg-red-500 hover:bg-red-600 text-white rotate-45'
                         : 'bg-gradient-to-br from-pink-500 via-purple-600 to-indigo-700 text-white ring-4 ring-white/10'
                     }`}
-                style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                style={{
+                    cursor: isFabOpen
+                        ? 'pointer'
+                        : (isDragging ? 'grabbing' : 'grab')
+                }}
             >
                 {/* Dynamic Ping Glow */}
                 {!isFabOpen && !isDragging && (
-                    <div className="absolute inset-0 rounded-[2rem] bg-pink-500/50 animate-ping opacity-75" />
+                    <div className="absolute inset-0 rounded-2xl bg-pink-500/50 animate-ping opacity-75" />
                 )}
 
                 <div className="relative z-10">
                     {isFabOpen ? (
-                        <CloseIcon className="w-8 h-8" />
+                        <CloseIcon className="w-6 h-6" />
                     ) : (
-                        <div className="flex items-center gap-2">
-                            <Plus className="w-10 h-10" />
-                        </div>
+                        <Plus className="w-6 h-6" />
                     )}
                 </div>
 

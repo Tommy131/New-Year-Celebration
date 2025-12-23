@@ -30,14 +30,22 @@ export const useAudioPlayer = (playlist) => {
             const updateDuration = () => setDuration(audio.duration);
             const handleEnded = () => skipTrack(1);
 
+            // 🔧 监听 play 和 pause 事件，同步 isPlaying 状态
+            const handlePlay = () => setIsPlaying(true);
+            const handlePause = () => setIsPlaying(false);
+
             audio.addEventListener('timeupdate', updateTime);
             audio.addEventListener('loadedmetadata', updateDuration);
             audio.addEventListener('ended', handleEnded);
+            audio.addEventListener('play', handlePlay);
+            audio.addEventListener('pause', handlePause);
 
             return () => {
                 audio.removeEventListener('timeupdate', updateTime);
                 audio.removeEventListener('loadedmetadata', updateDuration);
                 audio.removeEventListener('ended', handleEnded);
+                audio.removeEventListener('play', handlePlay);
+                audio.removeEventListener('pause', handlePause);
             };
         }
     }, [volume, isMuted, currentTrack]);
@@ -51,7 +59,7 @@ export const useAudioPlayer = (playlist) => {
         } else {
             audio.play().catch(err => console.error("Playback failed:", err));
         }
-        setIsPlaying(!isPlaying);
+        // 🔧 不再手动设置 isPlaying，由 play/pause 事件监听器自动处理
     };
 
     const handleProgressChange = (e) => {

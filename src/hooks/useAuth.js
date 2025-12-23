@@ -21,6 +21,7 @@ export const useAuth = () => {
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isFreshLogin, setIsFreshLogin] = useState(false); // Track if this is a manual login/reg
+  const [photoMemoriesDuration, setPhotoMemoriesDuration] = useState(10); // 分钟
   const passwordRef = useRef('');
   const hasAttemptedTokenLogin = useRef(false);
   const wasManualRef = useRef(false);
@@ -215,6 +216,13 @@ export const useAuth = () => {
       if (data.userUuid && data.role) {
         updateRoleMap(data.userUuid, data.role, { username: data.username });
       }
+    },
+
+    ['settings_updated']: (settings) => {
+      console.log('⚙️ 收到服务器设置更新:', settings);
+      if (settings.photoMemoriesDuration) {
+        setPhotoMemoriesDuration(parseInt(settings.photoMemoriesDuration, 10));
+      }
     }
   }), [saveAuthData, showNotification, updateRoleMap]);
 
@@ -331,6 +339,8 @@ export const useAuth = () => {
     isConnected,
     isAuthenticating,
     isFreshLogin,
-    setIsFreshLogin
+    setIsFreshLogin,
+    photoMemoriesDuration,
+    setPhotoMemoriesDuration
   };
 };
