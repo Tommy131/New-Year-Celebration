@@ -26,29 +26,73 @@ const App = () => {
     handleRegister,
     handleLogout,
     adminActions,
-    isConnected
+    isConnected,
+    isAuthenticating,
+    isFreshLogin,
+    setIsFreshLogin
   } = useAuth();
 
   const [showRestored, setShowRestored] = useState(false);
   const hasHadConnection = useRef(false);
   const wasDropped = useRef(false);
 
-  // 监听连接恢复 (优化：只有在连接丢失后重新找回才显示，排掉首次加载)
+  // Confetti triggering logic
+  useEffect(() => {
+    if (isLoggedIn && isFreshLogin) {
+      // Create a small delay to ensure modal animation has started
+      const timer = setTimeout(() => {
+        fireConfettiCannon();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoggedIn, isFreshLogin]);
+
+  const fireConfettiCannon = async () => {
+    try {
+      // Dynamic import to avoid build errors if not installed yet
+      const { default: confetti } = await import('canvas-confetti');
+
+      const count = 200;
+      const defaults = {
+        origin: { y: 0.9 },
+        spread: 70,
+        ticks: 300,
+        zIndex: 200,
+        colors: ['#FF0000', '#FFD700', '#FFFFFF', '#0000FF']
+      };
+
+      // Left Cannon
+      confetti({
+        ...defaults,
+        particleCount: count,
+        angle: 60,
+        origin: { x: 0, y: 1 }
+      });
+
+      // Right Cannon
+      confetti({
+        ...defaults,
+        particleCount: count,
+        angle: 120,
+        origin: { x: 1, y: 1 }
+      });
+    } catch (err) {
+      console.info('� Confetti animation suggests: run "npm install canvas-confetti" for the full effect!');
+    }
+  };
+
+  // 监听连接恢复
   useEffect(() => {
     if (isConnected) {
-      // 如果之前是掉线状态，且系统曾经建立过稳定连接，则触发恢复动画
       if (wasDropped.current && hasHadConnection.current) {
         setShowRestored(true);
         const timer = setTimeout(() => setShowRestored(false), 3000);
         wasDropped.current = false;
         return () => clearTimeout(timer);
       }
-
-      // 记录已连上且处于非掉线状态
       hasHadConnection.current = true;
       wasDropped.current = false;
     } else {
-      // 只有在曾经有过稳定连接的情况下，断开才记为“掉线”
       if (hasHadConnection.current) {
         wasDropped.current = true;
       }
@@ -71,13 +115,41 @@ const App = () => {
         />
       )}
 
+      {/* 准备好加入了吗？仪式感弹窗 (仅手动登录后显示) */}
+      <Modal
+        isOpen={isLoggedIn && isFreshLogin}
+        onClose={() => setIsFreshLogin(false)}
+        title="✨ 最后的仪式"
+        type="success"
+      >
+        <div className="text-center py-4">
+          <div className="text-6xl mb-6 animate-bounce">🎊</div>
+          <h2 className="text-2xl font-black mb-4 bg-gradient-to-r from-red-400 to-yellow-400 bg-clip-text text-transparent">
+            身份校验已通过！
+          </h2>
+          <p className="text-white/80 text-lg font-medium mb-8 leading-relaxed">
+            准备好加入我们，开启一场属于未来的
+            <span className="text-white font-bold block mt-1">云端跨年狂欢了吗？</span>
+          </p>
+          <button
+            onClick={() => {
+              fireConfettiCannon(); // One more burst on click
+              setTimeout(() => setIsFreshLogin(false), 500);
+            }}
+            className="w-full h-16 bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white rounded-2xl font-black text-xl shadow-[0_15px_30px_rgba(239,68,68,0.3)] hover:shadow-[0_15px_40px_rgba(239,68,68,0.5)] transform hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 animate-pulse"
+          >
+            我准备好了！🚀
+          </button>
+        </div>
+      </Modal>
+
       {/* 失去连接全屏提示 */}
       {!isConnected && <ConnectionLostScreen />}
 
       {/* 连接恢复全屏提示 */}
       {showRestored && isConnected && <ConnectionRestoredScreen />}
 
-      {/* Route based on login state */}
+      {/* Route based on login state and confirmation */}
       {!isLoggedIn ? (
         <AuthPage
           username={username}
@@ -92,6 +164,7 @@ const App = () => {
           handleRegister={handleRegister}
           errorMessage={errorMessage}
           setErrorMessage={setErrorMessage}
+          isAuthenticating={isAuthenticating}
         />
       ) : (
         <AppShell

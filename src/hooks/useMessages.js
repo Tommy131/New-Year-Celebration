@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
@@ -30,10 +30,15 @@ export const useMessages = () => {
   // 注册事件监听
   useSocketEvent(messageEventHandlers, [], 'messages');
 
+  const fetchedRef = useRef(false);
+
   // 请求初始消息
   useEffect(() => {
+    if (fetchedRef.current) return;
+
     console.log('📤 请求历史消息...');
     socketEventManager.emit('get_messages');
+    fetchedRef.current = true;
   }, []);
 
   // 发送消息

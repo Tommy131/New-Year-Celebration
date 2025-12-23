@@ -18,11 +18,30 @@ export const useAuth = () => {
   const [userRolesMap, setUserRolesMap] = useState({});
   const [isConnected, setIsConnected] = useState(socket.connected);
 
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [isFreshLogin, setIsFreshLogin] = useState(false); // Track if this is a manual login/reg
   const passwordRef = useRef('');
+  const hasAttemptedTokenLogin = useRef(false);
+  const wasManualRef = useRef(false);
+
+  // 初始化检查
+  useEffect(() => {
+    const savedAuth = localStorage.getItem('userAuth');
+    if (savedAuth) {
+      const data = JSON.parse(savedAuth);
+      if (data.token) {
+        setIsAuthenticating(true);
+      }
+    }
+  }, []);
 
   // 监听连接状态
   useEffect(() => {
-    const onConnect = () => setIsConnected(true);
+    const onConnect = () => {
+      setIsConnected(true);
+      // 被动重连：如果断开后重新连上且之前是登录状态，可能需要重新同步身份？
+      // 目前后端在重连后会保留 session 映射（通过 socket.id 变化处理），但建议前端也检查
+    };
     const onDisconnect = () => setIsConnected(false);
 
     socket.on('connect', onConnect);
@@ -68,6 +87,13 @@ export const useAuth = () => {
   const authEventHandlers = useMemo(() => ({
     [SOCKET_EVENTS.LOGIN_SUCCESS]: (data) => {
       setIsLoggedIn(true);
+      setIsAuthenticating(false);
+
+      // Only mark as "Fresh" if it was a manual action
+      if (wasManualRef.current) {
+        setIsFreshLogin(true);
+      }
+
       setRole(data.role || ROLES.USER);
       setUsername(data.username || '');
       setEmail(data.email || '');
@@ -78,6 +104,7 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.LOGIN_ERROR]: (err) => {
+      setIsAuthenticating(false);
       if (err.is_ban_error) {
         const banDetails = `原因: ${err.reason}\n执行官: ${err.banner}\n到期时间: ${err.expires ? new Date(err.expires).toLocaleString() : '永久封禁'}`;
         showNotification('账号已被封禁', banDetails, 'error');
@@ -92,6 +119,7 @@ export const useAuth = () => {
 
     [SOCKET_EVENTS.TOKEN_EXPIRED]: () => {
       console.warn('🔑 Token 已过期或无效');
+      setIsAuthenticating(false);
       localStorage.removeItem('userAuth');
       setIsLoggedIn(false);
       setRole(ROLES.USER);
@@ -193,7 +221,7 @@ export const useAuth = () => {
   // 初始化：从本地存储恢复登录状态
   useEffect(() => {
     const savedAuth = localStorage.getItem('userAuth');
-    if (!savedAuth) return;
+    if (!savedAuth || hasAttemptedTokenLogin.current) return;
 
     try {
       const data = JSON.parse(savedAuth);
@@ -204,7 +232,9 @@ export const useAuth = () => {
       if (data.role) setRole(data.role);
 
       if (data.token) {
-        // Attempt login via token
+        // Attempt login via token - guard against double-firing
+        hasAttemptedTokenLogin.current = true;
+        wasManualRef.current = false; // Token login is NOT manual
         socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token });
       }
     } catch (e) {
@@ -221,6 +251,7 @@ export const useAuth = () => {
   const handleLogin = useCallback((identifier, pass) => {
     setPassword(pass);
     passwordRef.current = pass;
+    wasManualRef.current = true; // Manual action
     socketEventManager.emit(SOCKET_EVENTS.LOGIN, { identifier, password: pass });
   }, []);
 
@@ -228,22 +259,23 @@ export const useAuth = () => {
   const handleRegister = useCallback((name, mail, pass) => {
     setPassword(pass);
     passwordRef.current = pass;
+    wasManualRef.current = true; // Manual action
     socketEventManager.emit(SOCKET_EVENTS.REGISTER, { username: name, email: mail, password: pass });
   }, []);
 
   // 登出
   const handleLogout = useCallback(() => {
+    // 通知后端清除会话感应
+    socketEventManager.emit('logout');
+
     setIsLoggedIn(false);
     setRole(ROLES.USER);
     setUsername('');
     setPassword('');
     passwordRef.current = '';
+    hasAttemptedTokenLogin.current = false;
     setUserRolesMap({});
     localStorage.removeItem('userAuth');
-
-    // 重新连接socket以清除旧会话状态
-    manualDisconnect();
-    setTimeout(() => manualConnect(), 100);
   }, []);
 
   // 管理员操作
@@ -285,6 +317,9 @@ export const useAuth = () => {
     handleLogout,
     adminActions,
     setErrorMessage,
-    isConnected
+    isConnected,
+    isAuthenticating,
+    isFreshLogin,
+    setIsFreshLogin
   };
 };

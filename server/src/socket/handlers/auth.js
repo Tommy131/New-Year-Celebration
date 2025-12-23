@@ -1,5 +1,5 @@
 import { database } from '../../database.js';
-import { activeSessions, registerSession } from '../state.js';
+import { activeSessions, registerSession, removeSession } from '../state.js';
 import { broadcastOnlineUsers, broadcastUserList, getAllUserRoles } from '../broadcasters.js';
 import { logger } from '../../utils/logger.js';
 import { profanityFilter } from '../../profanity.js';
@@ -130,5 +130,19 @@ export default function authHandlers(io, socket) {
     // --- Utility Handlers ---
     socket.on('request_user_roles', () => {
         socket.emit('user_roles_list', { roles: getAllUserRoles() });
+    });
+
+    socket.on('logout', () => {
+        if (socket.userData) {
+            const { username, uuid } = socket.userData;
+            removeSession(socket.id);
+            delete socket.userData;
+            logger.info(`User logged out: ${username} (${uuid})`, 'AUTH');
+            broadcastOnlineUsers(io);
+        }
+    });
+
+    socket.on('request_online_data', () => {
+        broadcastOnlineUsers(io, socket);
     });
 }

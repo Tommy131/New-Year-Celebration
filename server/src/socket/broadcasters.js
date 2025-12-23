@@ -5,7 +5,7 @@ import { logger } from '../utils/logger.js';
 /**
  * 广播在线用户列表 (区分已登录用户和匿名连接)
  */
-export const broadcastOnlineUsers = (io) => {
+export const broadcastOnlineUsers = (io, targetSocket = null) => {
     const allSockets = Array.from(io.sockets.sockets.values());
 
     // 1. 分类: 已登录用户 和 匿名连接 (Guest)
@@ -29,8 +29,11 @@ export const broadcastOnlineUsers = (io) => {
         }
     });
 
-    // 2. 根据接收者角色进行脱敏广播
-    allSockets.forEach(socket => {
+    // 2. 确定发送范围
+    const recipients = targetSocket ? [targetSocket] : allSockets;
+
+    // 3. 根据接收者角色进行脱敏广播
+    recipients.forEach(socket => {
         const role = socket.userData?.role || 'guest';
 
         let filteredLoggedIn;

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
@@ -25,10 +25,15 @@ export const useWishes = () => {
   // 注册事件监听
   useSocketEvent(wishEventHandlers, [], 'wishes');
 
+  const fetchedRef = useRef(false);
+
   // 请求初始祝福列表
   useEffect(() => {
+    if (fetchedRef.current) return;
+
     console.log('📤 请求历史祝福...');
     socketEventManager.emit('get_wishes');
+    fetchedRef.current = true;
   }, []);
 
   // 发送祝福

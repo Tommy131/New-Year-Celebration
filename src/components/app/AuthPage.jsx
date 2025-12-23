@@ -12,7 +12,8 @@ export const AuthPage = ({
     handleLogin,
     handleRegister,
     errorMessage,
-    setErrorMessage
+    setErrorMessage,
+    isAuthenticating
 }) => {
     const { localTime } = useTime();
     const { gradients } = useSkySystem(localTime);
@@ -32,6 +33,7 @@ export const AuthPage = ({
             errorMessage={errorMessage}
             setErrorMessage={setErrorMessage}
             skyGradient={gradients.current || getSkyGradient(new Date())}
+            isAuthenticating={isAuthenticating}
         />
     );
 };
