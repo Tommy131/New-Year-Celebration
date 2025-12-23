@@ -123,6 +123,88 @@ export default function PhotoItem({
     document.removeEventListener('mouseup', handleMouseUp);
   };
 
+  // 触摸事件处理
+  const handleTouchStart = (e) => {
+    // 总是阻止事件冒泡
+    e.stopPropagation();
+
+    // 如果点击的是控制按钮，不处理
+    if (e.target.closest('.photo-controls')) {
+      return;
+    }
+
+    if (photo.fixed || !isOwner) {
+      return;
+    }
+
+    hasMoved.current = false;
+    const touch = e.touches[0];
+
+    // 设置长按定时器
+    longPressTimer.current = setTimeout(() => {
+      if (!hasMoved.current) {
+        setTempRotation(photo.rotate || 0);
+        setShowRotateModal(true);
+      }
+    }, 500);
+
+    // 记录触摸起始位置
+    dragStartPos.current = {
+      x: touch.clientX - photo.x,
+      y: touch.clientY - photo.y,
+      startX: touch.clientX,
+      startY: touch.clientY
+    };
+  };
+
+  const handleTouchMove = (e) => {
+    const touch = e.touches[0];
+
+    // 计算移动距离
+    const dist = Math.sqrt(
+      Math.pow(touch.clientX - dragStartPos.current.startX, 2) +
+      Math.pow(touch.clientY - dragStartPos.current.startY, 2)
+    );
+
+    // 如果移动超过5px，标记为已移动并取消长按
+    if (dist > 5) {
+      hasMoved.current = true;
+
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
+
+      if (!isDragging) {
+        setIsDragging(true);
+      }
+
+      // 阻止页面滚动
+      e.preventDefault();
+    }
+
+    // 如果正在拖拽，更新位置
+    if (isDragging || hasMoved.current) {
+      const newX = touch.clientX - dragStartPos.current.x;
+      const newY = touch.clientY - dragStartPos.current.y;
+      onUpdate(photo.id, { x: newX, y: newY });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+
+    setIsDragging(false);
+
+    // 延迟重置hasMoved
+    setTimeout(() => {
+      hasMoved.current = false;
+    }, 100);
+  };
+
   const handleRotate = (degrees) => {
     setTempRotation(prev => prev + degrees);
   };
@@ -170,6 +252,9 @@ export default function PhotoItem({
           cursor: photo.fixed ? 'pointer' : (isOwner ? 'grab' : 'pointer')
         }}
         onMouseDown={handleMouseDown}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
         <div className="polaroid" onClick={(e) => {
           e.stopPropagation();

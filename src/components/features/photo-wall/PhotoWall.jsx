@@ -20,6 +20,7 @@ export default function PhotoWall() {
     const [isUploadOpen, setIsUploadOpen] = useState(false);
     const [hasActiveModal, setHasActiveModal] = useState(false); // 跟踪是否有活动的模态框
     const [isCanvasDragging, setIsCanvasDragging] = useState(false); // 跟踪画布拖拽状态
+    const [canvasScale, setCanvasScale] = useState(1); // 跟踪画布缩放比例
 
     // Save to localStorage whenever photos change
     useEffect(() => {
@@ -161,11 +162,11 @@ export default function PhotoWall() {
                         <p className="text-white/40 text-sm mt-1">点击空白处上传照片，记录跨年瞬间</p>
                     </div>
 
-                    {/* 拖拽时显示的上传按钮 */}
-                    {isCanvasDragging && (
+                    {/* 画布缩放时显示的上传按钮 */}
+                    {canvasScale !== 1 && (
                         <button
                             onClick={() => setIsUploadOpen(true)}
-                            className="pointer-events-auto bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl font-bold shadow-lg transition-all hover:scale-105 active:scale-95 flex items-center gap-2 animate-in fade-in slide-in-from-left duration-300"
+                            className="pointer-events-auto bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl font-bold shadow-lg transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
                         >
                             <span className="text-xl">📸</span>
                             上传照片
@@ -182,7 +183,10 @@ export default function PhotoWall() {
             />
 
             {/* 画布缩放容器 */}
-            <CanvasZoom onDraggingChange={setIsCanvasDragging}>
+            <CanvasZoom
+                onDraggingChange={setIsCanvasDragging}
+                onScaleChange={setCanvasScale}
+            >
                 <div className="photo-wall" onClick={handleWallClick}>
                     {photos.length === 0 && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

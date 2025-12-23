@@ -5,14 +5,26 @@ import { X, ChevronRight, ChevronLeft, Check } from 'lucide-react';
 const TUTORIAL_STEPS = [
     {
         title: '📸 上传照片',
-        description: '点击照片墙的空白处，即可打开上传面板。选择一张照片，填写时间和感想，然后发布到照片墙！',
+        description: '点击照片墙的空白处，即可打开上传面板。选择一张照片，填写时间和感想，然后发布到照片墙！如果画布已缩放，也可以点击标题旁的"上传照片"按钮。',
         icon: '📸',
         highlight: 'upload'
     },
     {
-        title: '🖱️ 移动照片',
-        description: '按住照片并拖动，可以将照片移动到任意位置。释放鼠标后，照片会停留在新位置。',
+        title: '🔍 缩放画布',
+        description: '使用Ctrl+滚轮（Mac用Cmd+滚轮）可以缩放画布，或点击右上角的放大/缩小按钮。移动端支持双指捏合缩放。缩放范围：50% - 200%。',
+        icon: '🔍',
+        highlight: 'zoom'
+    },
+    {
+        title: '🖱️ 移动视图',
+        description: '画布缩放后，拖动空白处可以移动整个视图，方便查看不同区域的照片。点击重置按钮可恢复到原始视图。',
         icon: '🖱️',
+        highlight: 'pan'
+    },
+    {
+        title: '📐 移动照片',
+        description: '按住照片并拖动，可以将照片移动到任意位置。释放鼠标后，照片会停留在新位置。系统会自动避免照片重叠。',
+        icon: '📐',
         highlight: 'drag'
     },
     {
@@ -29,7 +41,7 @@ const TUTORIAL_STEPS = [
     },
     {
         title: '⚙️ 更多操作',
-        description: '鼠标悬停在照片上，会显示控制按钮。你可以放大缩小照片、固定位置、或删除照片。',
+        description: '鼠标悬停在照片上，会显示控制按钮。你可以放大缩小照片、固定位置、或删除照片。固定后的照片无法移动和缩放。',
         icon: '⚙️',
         highlight: 'controls'
     }

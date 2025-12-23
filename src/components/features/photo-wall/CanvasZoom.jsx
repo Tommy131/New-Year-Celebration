@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 
-export default function CanvasZoom({ children, onDraggingChange }) {
+export default function CanvasZoom({ children, onDraggingChange, onScaleChange }) {
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
@@ -96,6 +96,13 @@ export default function CanvasZoom({ children, onDraggingChange }) {
             onDraggingChange(isDragging);
         }
     }, [isDragging, onDraggingChange]);
+
+    // 通知父组件缩放状态变化
+    useEffect(() => {
+        if (onScaleChange) {
+            onScaleChange(scale);
+        }
+    }, [scale, onScaleChange]);
 
     // 触摸缩放支持
     const [touchDistance, setTouchDistance] = useState(0);
