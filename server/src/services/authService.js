@@ -1,0 +1,92 @@
+import { database } from '../database.js';
+import { loginRateLimiter } from '../utils/rateLimiter.js';
+import { logger } from '../utils/logger.js';
+
+/**
+ * Authentication Service
+ * Handles business logic for user authentication
+ */
+export const authService = {
+    /**
+     * Validates and logs in a user
+     */
+    login: (identifier, password, ip) => {
+        // 1. Check Rate Limiter
+        if (loginRateLimiter.isBlocked(ip)) {
+            const minutes = loginRateLimiter.getRemainingTime(ip);
+            throw { message: `尝试次数过多，请${minutes}分钟后再试`, code: 'RATE_LIMIT' };
+        }
+
+        if (loginRateLimiter.isBlocked(identifier)) {
+            const minutes = loginRateLimiter.getRemainingTime(identifier);
+            throw { message: `该账号尝试次数过多，请${minutes}分钟后再试`, code: 'RATE_LIMIT' };
+        }
+
+        // 2. Verify User
+        const user = database.verifyUser(identifier, password);
+
+        if (!user) {
+            loginRateLimiter.addAttempt(ip);
+            loginRateLimiter.addAttempt(identifier);
+            throw { message: '账号或密码错误', code: 'INVALID_CREDENTIALS' };
+        }
+
+        // 3. Check Ban Status
+        if (user.is_banned) {
+            const now = new Date();
+            if (user.ban_expires && new Date(user.ban_expires) < now) {
+                database.unbanUser(user.uuid);
+            } else {
+                const fullUser = database.getUserWithBanInfo(user.uuid);
+                throw {
+                    message: '您已被封禁',
+                    details: {
+                        reason: fullUser.ban_reason || '未注明',
+                        banner: fullUser.banned_by_name || '系统',
+                        expires: fullUser.ban_expires
+                    },
+                    code: 'USER_BANNED'
+                };
+            }
+        }
+
+        // 4. Success - Reset Rate Limiter
+        loginRateLimiter.reset(ip);
+        loginRateLimiter.reset(identifier);
+
+        // 5. Update Database
+        database.updateUserLogin(user.uuid, ip);
+
+        return user;
+    },
+
+    register: (username, email, password, ip) => {
+        // 0. Security Check: Block IP if too many accounts are already banned
+        const maxBannedPerIp = parseInt(database.getSetting('max_banned_accounts_per_ip', '3'));
+        const currentlyBannedCount = database.countBannedUsersByIp(ip);
+
+        if (currentlyBannedCount >= maxBannedPerIp) {
+            throw {
+                message: '您的 IP 关联了过多封禁账号，禁止注册新账号',
+                code: 'IP_BANNED_LIMIT'
+            };
+        }
+
+        // Basic validation
+        if (!username || !email || !password) {
+            throw { message: '请完整填写注册信息', code: 'MISSING_FIELDS' };
+        }
+
+        // Check if exists
+        if (database.findUserByUsername(username)) {
+            throw { message: '该昵称已被使用', code: 'USERNAME_TAKEN' };
+        }
+        if (database.findUserByEmail(email)) {
+            throw { message: '该邮箱已被注册', code: 'EMAIL_TAKEN' };
+        }
+
+        // Create user
+        const user = database.createUser(username, email, password, ip);
+        return user;
+    }
+};

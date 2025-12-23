@@ -151,6 +151,11 @@ export const database = {
     stmt.run(uuid);
   },
 
+  countBannedUsersByIp: (ip) => {
+    const stmt = db.prepare('SELECT COUNT(*) as count FROM users WHERE ip = ? AND is_banned = 1');
+    return stmt.get(ip).count;
+  },
+
   muteUser: (uuid, expires, mutedByUuid, increment_count = false) => {
     let query = 'UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?';
     if (increment_count) {
