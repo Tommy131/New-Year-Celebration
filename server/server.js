@@ -10,6 +10,7 @@ import { database } from './src/database.js';
 import { profanityFilter } from './src/profanity.js';
 import { logger } from './src/utils/logger.js';
 import { getLocalIPAddress } from './src/utils/network.js';
+import { syncRateLimiters } from './src/utils/rateLimiter.js';
 import { removeSession, socketUserMap } from './src/socket/state.js';
 import { broadcastOnlineUsers, broadcastUserRoles } from './src/socket/broadcasters.js';
 
@@ -22,7 +23,9 @@ const app = express();
 app.use(helmet());
 const server = createServer(app);
 
-// 1. 初始化 Root Admin
+// 1. 初始化数据库与安全配置
+syncRateLimiters(database);
+
 const ROOT_ADMIN = {
     username: process.env.ROOT_ADMIN_USERNAME || 'admin',
     email: process.env.ROOT_ADMIN_EMAIL || 'admin@example.com',

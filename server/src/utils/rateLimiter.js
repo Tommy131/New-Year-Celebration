@@ -9,6 +9,14 @@ class RateLimiter {
     }
 
     /**
+     * Update rate limiter options dynamically
+     */
+    setOptions(options) {
+        if (options.maxAttempts !== undefined) this.maxAttempts = parseInt(options.maxAttempts);
+        if (options.resetTime !== undefined) this.resetTime = parseInt(options.resetTime);
+    }
+
+    /**
      * Track a failed attempt
      * @param {string} key Unique identifier (IP or Username)
      */
@@ -68,3 +76,20 @@ class RateLimiter {
 export const loginRateLimiter = new RateLimiter({ maxAttempts: 5, resetTime: 15 * 60 * 1000 });
 export const registerRateLimiter = new RateLimiter({ maxAttempts: 3, resetTime: 60 * 60 * 1000 }); // More strict for registration
 export const chatRateLimiter = new RateLimiter({ maxAttempts: 10, resetTime: 30 * 1000 }); // 10 messages per 30 seconds
+
+/**
+ * Synchronize rate limiters with database settings
+ */
+export const syncRateLimiters = (database) => {
+    try {
+        const loginLimit = database.getSetting('login_max_attempts');
+        if (loginLimit) loginRateLimiter.setOptions({ maxAttempts: loginLimit });
+
+        const chatLimit = database.getSetting('chat_max_attempts');
+        if (chatLimit) chatRateLimiter.setOptions({ maxAttempts: chatLimit });
+
+        console.log('🛡️ Rate limiters synchronized with database');
+    } catch (e) {
+        console.error('Failed to sync rate limiters:', e);
+    }
+};

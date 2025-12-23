@@ -5,6 +5,7 @@ import { activeSessions } from '../state.js';
 import { logger } from '../../utils/logger.js';
 import { adminService } from '../../services/adminService.js';
 import { socketResponse } from '../../utils/responseHelper.js';
+import { syncRateLimiters } from '../../utils/rateLimiter.js';
 
 export default function adminHandlers(io, socket) {
     const isAdmin = () => socket.userData && (socket.userData.role === 'admin' || socket.userData.role === 'root');
@@ -166,37 +167,67 @@ export default function adminHandlers(io, socket) {
         }
     });
 
-    // 获取脏字过滤设置
-    socket.on('get_profanity_settings', (callback) => {
+    // 获取服务器安全设置
+    socket.on('get_server_settings', (callback) => {
         if (!socket.userData || !['root', 'admin'].includes(socket.userData.role)) {
             socket.emit('error', { message: '权限不足' });
             return;
         }
 
         const settings = {
-            maxViolations: database.getSetting('profanity_max_violations', '3'),
-            muteDuration: database.getSetting('profanity_mute_duration', '30')
+            profanityMaxViolations: database.getSetting('profanity_max_violations', '3'),
+            profanityMuteDuration: database.getSetting('profanity_mute_duration', '30'),
+            maxBannedAccountsPerIp: database.getSetting('max_banned_accounts_per_ip', '3'),
+            loginMaxAttempts: database.getSetting('login_max_attempts', '5'),
+            chatMaxAttempts: database.getSetting('chat_max_attempts', '10')
         };
 
         if (callback) callback(settings);
     });
 
-    // 更新脏字过滤设置（仅ROOT）
-    socket.on('update_profanity_settings', ({ maxViolations, muteDuration }) => {
+    // 兼容旧版事件名
+    socket.on('get_profanity_settings', (callback) => {
+        if (!socket.userData || !['root', 'admin'].includes(socket.userData.role)) return;
+        const settings = {
+            maxViolations: database.getSetting('profanity_max_violations', '3'),
+            muteDuration: database.getSetting('profanity_mute_duration', '30')
+        };
+        if (callback) callback(settings);
+    });
+
+    // 更新服务器安全设置（仅ROOT）
+    socket.on('update_server_settings', ({ profanityMaxViolations, profanityMuteDuration, maxBannedAccountsPerIp, loginMaxAttempts, chatMaxAttempts }) => {
         if (!socket.userData || socket.userData.role !== 'root') {
             socket.emit('error', { message: '权限不足：仅顶级管理员可修改此设置' });
             return;
         }
 
-        database.setSetting('profanity_max_violations', maxViolations.toString());
-        database.setSetting('profanity_mute_duration', muteDuration.toString());
+        if (profanityMaxViolations !== undefined) database.setSetting('profanity_max_violations', profanityMaxViolations.toString());
+        if (profanityMuteDuration !== undefined) database.setSetting('profanity_mute_duration', profanityMuteDuration.toString());
+        if (maxBannedAccountsPerIp !== undefined) database.setSetting('max_banned_accounts_per_ip', maxBannedAccountsPerIp.toString());
+        if (loginMaxAttempts !== undefined) database.setSetting('login_max_attempts', loginMaxAttempts.toString());
+        if (chatMaxAttempts !== undefined) database.setSetting('chat_max_attempts', chatMaxAttempts.toString());
 
-        socket.emit('success', { message: '脏字过滤设置已更新' });
+        // 立即同步频率限制器
+        syncRateLimiters(database);
+
+        socket.emit('success', { message: '服务器安全设置已更新' });
 
         // 广播给所有管理员
-        io.to('admins').emit('settings_updated', {
-            profanity_max_violations: maxViolations,
-            profanity_mute_duration: muteDuration
+        io.emit('settings_updated', {
+            profanityMaxViolations,
+            profanityMuteDuration,
+            maxBannedAccountsPerIp,
+            loginMaxAttempts,
+            chatMaxAttempts
         });
+    });
+
+    // 兼容旧版更新事件
+    socket.on('update_profanity_settings', ({ maxViolations, muteDuration }) => {
+        if (!socket.userData || socket.userData.role !== 'root') return;
+        database.setSetting('profanity_max_violations', maxViolations.toString());
+        database.setSetting('profanity_mute_duration', muteDuration.toString());
+        socket.emit('success', { message: '设置已更新' });
     });
 }
