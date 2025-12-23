@@ -42,6 +42,7 @@ export const AppShell = ({
         displayTimezone,
         setDisplayTimezone,
         countdown,
+        countdownTimestamp, // 用于强制Countdown组件重新渲染
         showFireworks,
         showNewYearEffect,
         setShowNewYearEffect,
@@ -160,9 +161,17 @@ export const AppShell = ({
                     onLogout={handleLogout}
                 />
 
-                <Countdown countdown={countdown} />
                 <Danmaku danmakus={danmakus} userRolesMap={userRolesMap} />
-                <FlipClock displayTime={displayTime} />
+
+                {/* 倒计时或时钟显示 - 倒计时时隐藏FlipClock */}
+                {countdown !== null ? (
+                    <Countdown
+                        countdown={countdown}
+                        key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
+                    />
+                ) : (
+                    <FlipClock displayTime={displayTime} />
+                )}
 
                 <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
                     <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4">

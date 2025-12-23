@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getBeijingTime } from '../utils/time';
 
 export const useTime = () => {
@@ -6,6 +6,7 @@ export const useTime = () => {
   const [beijingTime, setBeijingTime] = useState(new Date());
   const [displayTimezone, setDisplayTimezone] = useState('local');
   const [countdown, setCountdown] = useState(null);
+  const [countdownTimestamp, setCountdownTimestamp] = useState(0); // 用于强制重新渲染
   const [showFireworks, setShowFireworks] = useState(false);
   const [showNewYearEffect, setShowNewYearEffect] = useState(false);
   const [isManualFireworks, setIsManualFireworks] = useState(false);
@@ -14,6 +15,9 @@ export const useTime = () => {
   const [testMode, setTestMode] = useState(false);
   const [testTime, setTestTime] = useState({ hour: 10, minute: 0, month: 11, date: 31 });
   const [currentPreset, setCurrentPreset] = useState('morning');
+  const testStartTime = useRef(null); // 记录测试开始的时间戳
+  const prevCountdownRef = useRef(null); // 追踪上一次的倒计时值，避免重复设置相同值
+
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -21,74 +25,86 @@ export const useTime = () => {
       let activeDate = now;
 
       if (testMode) {
+        // 🔧 修复: 使用时间戳差值来计算经过的秒数
+        if (!testStartTime.current) {
+          testStartTime.current = now.getTime();
+        }
+
+        // 计算从测试开始到现在经过的秒数
+        const elapsedSeconds = Math.floor((now.getTime() - testStartTime.current) / 1000);
+
+        // 基于测试时间和经过的秒数计算当前时间
         activeDate = new Date(now);
         activeDate.setMonth(testTime.month);
         activeDate.setDate(testTime.date);
+        activeDate.setHours(testTime.hour);
+        activeDate.setMinutes(testTime.minute);
+        activeDate.setSeconds(0);
 
-        // 🔧 修复: 正确处理分钟和秒的进位
-        const currentSeconds = now.getSeconds();
-        let adjustedMinute = testTime.minute;
-        let adjustedHour = testTime.hour;
-        let adjustedDate = testTime.date;
-        let adjustedMonth = testTime.month;
-
-        // 当秒数达到60时，分钟+1
-        if (currentSeconds >= 60) {
-          adjustedMinute += Math.floor(currentSeconds / 60);
-        }
-
-        // 处理分钟进位到小时
-        if (adjustedMinute >= 60) {
-          adjustedHour += Math.floor(adjustedMinute / 60);
-          adjustedMinute = adjustedMinute % 60;
-        }
-
-        // 处理小时进位到天（跨越午夜）
-        if (adjustedHour >= 24) {
-          adjustedDate += Math.floor(adjustedHour / 24);
-          adjustedHour = adjustedHour % 24;
-
-          // 处理月份切换（12月31日 -> 1月1日）
-          if (adjustedMonth === 11 && adjustedDate > 31) {
-            adjustedMonth = 0;
-            adjustedDate = 1;
-          }
-        }
-
-        activeDate.setMonth(adjustedMonth);
-        activeDate.setDate(adjustedDate);
-        activeDate.setHours(adjustedHour);
-        activeDate.setMinutes(adjustedMinute);
-        activeDate.setSeconds(currentSeconds % 60);
+        // 添加经过的秒数（Date对象会自动处理进位）
+        activeDate.setSeconds(activeDate.getSeconds() + elapsedSeconds);
+      } else {
+        // 非测试模式时重置开始时间
+        testStartTime.current = null;
       }
 
       setLocalTime(activeDate);
       const bjTime = getBeijingTime(activeDate);
       setBeijingTime(bjTime);
 
-      const bjMonth = bjTime.getMonth(); // 0-11
-      const bjDate = bjTime.getDate();
-      const bjHour = bjTime.getHours();
-      const bjMinute = bjTime.getMinutes();
-      const bjSecond = bjTime.getSeconds();
+      // 🎯 根据用户选择的显示时区来触发新年特效
+      // 如果用户选择本地时间，则使用本地时间触发
+      // 如果用户选择北京时间，则使用北京时间触发
+      const effectTime = displayTimezone === 'local' ? activeDate : bjTime;
+
+      const effectMonth = effectTime.getMonth(); // 0-11
+      const effectDate = effectTime.getDate();
+      const effectHour = effectTime.getHours();
+      const effectMinute = effectTime.getMinutes();
+      const effectSecond = effectTime.getSeconds();
 
       // 新年逻辑 (12月31日 23:59 开始倒计时)
-      const isNewYearEve = bjMonth === 11 && bjDate === 31;
-      const isNewYearDay = bjMonth === 0 && bjDate === 1;
+      const isNewYearEve = effectMonth === 11 && effectDate === 31;
+      const isNewYearDay = effectMonth === 0 && effectDate === 1;
 
-      if (isNewYearEve && bjHour === 23 && bjMinute === 59) {
-        setCountdown(60 - bjSecond);
+      // 倒计时显示时段：
+      // 1. 12月31日 23:59:00 - 23:59:59 显示倒计时 (60, 59, 58, ..., 1)
+      // 2. 1月1日 00:00:00 - 00:00:59 显示 countdown=0 ("新年快乐")
+      const isCountingDown = isNewYearEve && effectHour === 23 && effectMinute === 59;
+      const isNewYearMoment = isNewYearDay && effectHour === 0 && effectMinute === 0;
+
+      if (isCountingDown) {
+        // 计算倒计时：60秒 - 当前秒数 = 剩余秒数
+        const remainingSeconds = 60 - effectSecond;
+
+        // 🔧 修复卡顿：每次都更新时间戳，即使倒计时值相同
+        // 这样可以强制Countdown组件重新渲染和动画
+        prevCountdownRef.current = remainingSeconds;
+        setCountdown(remainingSeconds);
+        setCountdownTimestamp(Date.now()); // 强制更新时间戳
+      } else if (isNewYearMoment) {
+        // 新年第一分钟，保持显示 countdown = 0 ("新年快乐")
+        if (prevCountdownRef.current !== 0) {
+          prevCountdownRef.current = 0;
+          setCountdown(0);
+          setCountdownTimestamp(Date.now());
+        }
       } else {
-        setCountdown(null);
+        // 不在倒计时时段，重置
+        if (prevCountdownRef.current !== null) {
+          prevCountdownRef.current = null;
+          setCountdown(null);
+          setCountdownTimestamp(0);
+        }
       }
 
       // 烟花触发: 1月1日 00:00 ~ 01:00 (持续1小时)
-      const isCelebrating = isNewYearDay && bjHour === 0;
+      const isCelebrating = isNewYearDay && effectHour === 0;
 
       if (isCelebrating) {
         if (!showFireworks) setShowFireworks(true);
-        // 新年特效仅在刚进入0点触发一次
-        if (bjMinute === 0 && bjSecond < 2 && !showNewYearEffect) {
+        // 新年特效延迟3秒触发（等倒计时0秒动画播放完）
+        if (effectMinute === 0 && effectSecond >= 3 && effectSecond < 5 && !showNewYearEffect) {
           setShowNewYearEffect(true);
         }
       } else if (!isManualFireworks && showFireworks) {
@@ -99,7 +115,7 @@ export const useTime = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [testMode, testTime, showFireworks, showNewYearEffect, isManualFireworks]);
+  }, [testMode, testTime, showFireworks, showNewYearEffect, isManualFireworks, displayTimezone]);
 
   // 设置测试时间
   const setTestTimePreset = (hour, minute, month = 11, date = 31) => {
@@ -173,6 +189,7 @@ export const useTime = () => {
     displayTimezone,
     setDisplayTimezone,
     countdown,
+    countdownTimestamp, // 添加时间戳用于强制渲染
     showFireworks,
     showNewYearEffect,
     setShowNewYearEffect,

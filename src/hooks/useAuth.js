@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
+import { socket } from '../services/socket';
 import { SOCKET_EVENTS, ROLES, ROLE_LABELS } from '../utils/constants';
 
 export const useAuth = () => {
@@ -15,8 +16,23 @@ export const useAuth = () => {
   const [userList, setUserList] = useState([]);
   const [notification, setNotification] = useState(null);
   const [userRolesMap, setUserRolesMap] = useState({});
+  const [isConnected, setIsConnected] = useState(socket.connected);
 
   const passwordRef = useRef('');
+
+  // 监听连接状态
+  useEffect(() => {
+    const onConnect = () => setIsConnected(true);
+    const onDisconnect = () => setIsConnected(false);
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+
+    return () => {
+        socket.off('connect', onConnect);
+        socket.off('disconnect', onDisconnect);
+    };
+  }, []);
 
   // 辅助函数：保存认证信息
   const saveAuthData = useCallback((data, currentPassword) => {
@@ -281,6 +297,7 @@ export const useAuth = () => {
     handleRegister,
     handleLogout,
     adminActions,
-    setErrorMessage
+    setErrorMessage,
+    isConnected
   };
 };

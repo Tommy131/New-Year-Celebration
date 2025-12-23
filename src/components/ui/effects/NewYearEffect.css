@@ -93,3 +93,28 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
 }
+
+/* 新增：淡入 -> 停留 -> 淡出 动画 */
+@keyframes fade-in-stay-out {
+    0% {
+        transform: translateY(30px);
+        opacity: 0;
+    }
+    10% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    85% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(-20px);
+        opacity: 0;
+    }
+}
+
+.animate-fade-in-stay-out {
+    /* 6秒总时长：0.6s淡入, 4.5s停留, 0.9s淡出 */
+    animation: fade-in-stay-out 6s ease-out forwards;
+}

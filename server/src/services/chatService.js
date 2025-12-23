@@ -68,19 +68,54 @@ export const chatService = {
      * Internal helper to process and save message
      */
     _processMessage: (user, text, color, timezone) => {
-        const cleanText = profanityFilter.filter(text);
-        const msg = database.createMessage(user.uuid, user.username, cleanText, color || '#FFFFFF', timezone || 'UTC');
+        // 检测原始文本中的脏字
+        const profanityDetails = profanityFilter.filterWithDetails(text);
 
-        return {
-            id: msg.id,
-            user: msg.username,
-            text: msg.text,
-            color: msg.color,
-            timezone: msg.timezone,
-            time: msg.created_at,
-            user_uuid: user.uuid,
-            role: user.role,
-            cleanText // for logging
-        };
-    }
+        if (profanityDetails.hasProfanity) {
+            // 记录违规
+            profanityDetails.matches.forEach(match => {
+                database.recordProfanityViolation(user.uuid, match.word, text);
+            });
+
+            // 获取设置
+            const maxViolations = parseInt(database.getSetting('profanity_max_violations', '3'));
+            const muteDuration = parseInt(database.getSetting('profanity_mute_duration', '30')); // 分钟
+
+            // 检查违规次数（24小时内）
+            const violationCount = database.getProfanityViolationCount(user.uuid, 24);
+
+            if (violationCount >= maxViolations) {
+                // 自动禁言
+                const expires = new Date(Date.now() + muteDuration * 60000).toISOString();
+                database.muteUser(user.uuid, expires, 'system', '脏话违规自动禁言');
+
+                throw {
+                    message: `检测到脏话违规${violationCount}次，已自动禁言${muteDuration}分钟`,
+                    code: 'AUTO_MUTED',
+                    remaining: muteDuration
+                };
+            }
+
+            // 如果未达到禁言阈值，也阻止消息显示，但给用户提示
+            throw {
+                message: '消息包含敏感词，已被系统拦截',
+                code: 'PROFANITY_DETECTED'
+            };
+        }
+
+    const cleanText = text; // 已经过滤
+    const msg = database.createMessage(user.uuid, user.username, cleanText, color || '#FFFFFF', timezone || 'UTC');
+
+    return {
+        id: msg.id,
+        user: msg.username,
+        text: msg.text,
+        color: msg.color,
+        timezone: msg.timezone,
+        time: msg.created_at,
+        user_uuid: user.uuid,
+        role: user.role,
+        cleanText
+    };
+}
 };

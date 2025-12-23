@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from './components/ui/common/Modal';
+import ConnectionLostScreen from './components/ui/common/ConnectionLostScreen';
+import ConnectionRestoredScreen from './components/ui/common/ConnectionRestoredScreen';
 import { AppShell } from './components/app/AppShell';
 import { AuthPage } from './components/app/AuthPage';
 import { useAuth } from './hooks/useAuth';
@@ -23,8 +25,23 @@ const App = () => {
     handleLogin,
     handleRegister,
     handleLogout,
-    adminActions
+    adminActions,
+    isConnected
   } = useAuth();
+
+  const [showRestored, setShowRestored] = useState(false);
+  const prevConnectedRef = useRef(true); // 假设初始是连接的，避免首次加载闪烁
+
+  // 监听连接恢复
+  useEffect(() => {
+    // 只有当之前是断开状态(false)，现在是连接状态(true)时，才显示恢复动画
+    if (!prevConnectedRef.current && isConnected) {
+      setShowRestored(true);
+      const timer = setTimeout(() => setShowRestored(false), 3000);
+      return () => clearTimeout(timer);
+    }
+    prevConnectedRef.current = isConnected;
+  }, [isConnected]);
 
   return (
     <>
@@ -41,6 +58,12 @@ const App = () => {
           type={notification.type}
         />
       )}
+
+      {/* 失去连接全屏提示 */}
+      {!isConnected && <ConnectionLostScreen />}
+
+      {/* 连接恢复全屏提示 */}
+      {showRestored && isConnected && <ConnectionRestoredScreen />}
 
       {/* Route based on login state */}
       {!isLoggedIn ? (

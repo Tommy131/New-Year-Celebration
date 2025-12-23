@@ -2,8 +2,43 @@ import { broadcastUserList, broadcastUserRoles, broadcastOnlineUsers } from '../
 import { logger } from '../../utils/logger.js';
 import { chatService } from '../../services/chatService.js';
 import { socketResponse } from '../../utils/responseHelper.js';
+import { database } from '../../database.js';
 
 export default function chatHandlers(io, socket) {
+    // 处理获取历史消息请求
+    socket.on('get_messages', () => {
+        try {
+            const recentMessages = database.getRecentMessages();
+            const formattedMessages = recentMessages.map(m => ({
+                ...m,
+                user: m.username,
+                time: m.created_at
+            }));
+            socket.emit('initial_messages', formattedMessages);
+            logger.socket(socket.id, 'get_messages', `Sent ${formattedMessages.length} messages`);
+        } catch (error) {
+            logger.error('Failed to get messages', error);
+            socket.emit('initial_messages', []);
+        }
+    });
+
+    // 处理获取历史祝福请求
+    socket.on('get_wishes', () => {
+        try {
+            const recentWishes = database.getRecentWishes();
+            const formattedWishes = recentWishes.map(w => ({
+                ...w,
+                user: w.username,
+                time: w.created_at
+            }));
+            socket.emit('initial_wishes', formattedWishes);
+            logger.socket(socket.id, 'get_wishes', `Sent ${formattedWishes.length} wishes`);
+        } catch (error) {
+            logger.error('Failed to get wishes', error);
+            socket.emit('initial_wishes', []);
+        }
+    });
+
     socket.on('send_message', (payload) => {
         if (!socket.userData) return;
 
@@ -23,6 +58,12 @@ export default function chatHandlers(io, socket) {
             if (error.code === 'USER_BANNED') {
                 socket.emit('force_disconnect', { message: '你已被封禁' });
                 return socket.disconnect();
+            }
+
+            if (error.code === 'AUTO_MUTED') {
+                broadcastUserList(io);
+                broadcastUserRoles(io);
+                broadcastOnlineUsers(io);
             }
 
             socketResponse.error(socket, 'error', {

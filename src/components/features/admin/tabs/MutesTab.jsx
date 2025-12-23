@@ -72,6 +72,12 @@ const MutesTab = ({ mutedUsers, adminActions }) => {
                                         执行人: <span className="text-white/50">{user.muted_by_uuid === 'system' ? '系统自动' : (user.muted_by_name ? `@${user.muted_by_name}` : '管理人员')}</span>
                                     </div>
                                 )}
+                                {user.mute_reason && (
+                                    <div className="text-[10px] text-white/30 italic mt-1 border-t border-white/5 pt-1 flex items-start gap-1">
+                                        <span className="shrink-0">原因:</span>
+                                        <span className="text-red-400/80 break-words line-clamp-2" title={user.mute_reason}>{user.mute_reason}</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     ))

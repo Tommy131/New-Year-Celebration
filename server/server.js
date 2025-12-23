@@ -31,6 +31,16 @@ database.initRootAdmin(ROOT_ADMIN.username, ROOT_ADMIN.email, ROOT_ADMIN.passwor
 // 2. 加载敏感词库
 database.getProfanityList().forEach(word => profanityFilter.addWord(word));
 
+// 2.1 初始化脏字过滤设置
+if (!database.getSetting('profanity_max_violations')) {
+    database.setSetting('profanity_max_violations', '3');
+}
+
+// 2.2 初始化脏字过滤设置
+if (!database.getSetting('profanity_mute_duration')) {
+    database.setSetting('profanity_mute_duration', '30');
+}
+
 // 3. 全局中间件
 const allowedOrigins = [
   'http://localhost:5173',

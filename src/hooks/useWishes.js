@@ -12,8 +12,9 @@ export const useWishes = () => {
       setWishes(prev => [...prev, wish]);
     },
 
-    'initial_wishes': (initialWishes) => {
-      setWishes(initialWishes);
+    [SOCKET_EVENTS.INITIAL_WISHES]: (initialWishes) => {
+      console.log('🎁 收到历史祝福:', initialWishes?.length || 0, '条');
+      setWishes(Array.isArray(initialWishes) ? initialWishes : []);
     },
 
     [SOCKET_EVENTS.WISH_ERROR]: (error) => {
@@ -26,6 +27,7 @@ export const useWishes = () => {
 
   // 请求初始祝福列表
   useEffect(() => {
+    console.log('📤 请求历史祝福...');
     socketEventManager.emit('get_wishes');
   }, []);
 

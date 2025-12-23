@@ -10,13 +10,13 @@ export const adminService = {
     /**
      * Mute a user
      */
-    muteUser: (targetUuid, durationMins, mutedByUuid) => {
+    muteUser: (targetUuid, durationMins, mutedByUuid, reason = null) => {
         const target = database.getUserByUuid(targetUuid);
         if (!target) throw { message: '用户不存在', code: 'USER_NOT_FOUND' };
         if (target.role === 'root') throw { message: '无法禁言顶级管理员', code: 'PERMISSION_DENIED' };
 
         const expires = new Date(Date.now() + durationMins * 60000).toISOString();
-        database.muteUser(targetUuid, expires, mutedByUuid);
+        database.muteUser(targetUuid, expires, mutedByUuid, reason);
 
         return { targetName: target.username };
     },

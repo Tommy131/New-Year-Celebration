@@ -60,6 +60,15 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS profanity_violations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_uuid TEXT,
+    violated_word TEXT,
+    message_text TEXT,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
 `);
 
 // Migration helpers
@@ -81,6 +90,7 @@ addColumn('users', 'banned_at', 'DATETIME');
 addColumn('users', 'is_muted', 'INTEGER DEFAULT 0');
 addColumn('users', 'mute_expires', 'DATETIME');
 addColumn('users', 'muted_by_uuid', 'TEXT');
+addColumn('users', 'mute_reason', 'TEXT');
 
 // Simple hashing helper
 const salt = 'new-year-celebration-salt';
@@ -156,29 +166,18 @@ export const database = {
     return stmt.get(ip).count;
   },
 
-  muteUser: (uuid, expires, mutedByUuid, increment_count = false) => {
-    let query = 'UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?';
-    if (increment_count) {
-      // Assuming we might have a column for this or just rely on runtime for now.
-      // But user requested "automatic determination" which implies persistence or game-session tracking.
-      // For now, let's just stick to the basic mute call here and handle logic in server.js,
-      // OR we can add a counter column if needed. Let's start with basic update.
-      // Wait, to persist "over 3 times", we need to track it.
-      // Let's add a temporary `system_mute_count` column?
-      // Or just track it in memory in server.js gameData.
-      // Let's defer database schema change and just update this signature for compatibility if needed.
-    }
-    const stmt = db.prepare('UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ? WHERE uuid = ?');
-    stmt.run(expires, mutedByUuid, uuid);
+  muteUser: (uuid, expires, mutedByUuid, reason = null) => {
+    const stmt = db.prepare('UPDATE users SET is_muted = 1, mute_expires = ?, muted_by_uuid = ?, mute_reason = ? WHERE uuid = ?');
+    stmt.run(expires, mutedByUuid, reason, uuid);
   },
 
   unmuteUser: (uuid) => {
-    const stmt = db.prepare('UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL WHERE uuid = ?');
+    const stmt = db.prepare('UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL, mute_reason = NULL WHERE uuid = ?');
     stmt.run(uuid);
   },
 
   unmuteAllSystemMutedUsers: () => {
-    const stmt = db.prepare("UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL WHERE is_muted = 1 AND muted_by_uuid = 'system'");
+    const stmt = db.prepare("UPDATE users SET is_muted = 0, mute_expires = NULL, muted_by_uuid = NULL, mute_reason = NULL WHERE is_muted = 1 AND muted_by_uuid = 'system'");
     stmt.run();
   },
 
@@ -196,7 +195,7 @@ export const database = {
         SELECT
             u1.uuid, u1.username, u1.email, u1.role,
             u1.is_banned, u1.ban_reason, u1.ban_expires, u1.banned_at,
-            u1.is_muted, u1.mute_expires, u1.muted_by_uuid,
+            u1.is_muted, u1.mute_expires, u1.muted_by_uuid, u1.mute_reason,
             u1.ip,
             u2.username as banned_by_name,
             u3.username as muted_by_name
@@ -262,6 +261,26 @@ export const database = {
   removeProfanity: (word) => {
     const stmt = db.prepare('DELETE FROM profanity WHERE word = ?');
     stmt.run(word.toLowerCase());
+  },
+
+  // Profanity violations tracking
+  recordProfanityViolation: (userUuid, violatedWord, messageText) => {
+    const stmt = db.prepare('INSERT INTO profanity_violations (user_uuid, violated_word, message_text) VALUES (?, ?, ?)');
+    stmt.run(userUuid, violatedWord, messageText);
+  },
+
+  getProfanityViolationCount: (userUuid, sinceHours = 24) => {
+    const stmt = db.prepare(`
+      SELECT COUNT(*) as count FROM profanity_violations
+      WHERE user_uuid = ?
+      AND datetime(timestamp) > datetime('now', '-' || ? || ' hours')
+    `);
+    return stmt.get(userUuid, sinceHours).count;
+  },
+
+  clearProfanityViolations: (userUuid) => {
+    const stmt = db.prepare('DELETE FROM profanity_violations WHERE user_uuid = ?');
+    stmt.run(userUuid);
   },
 
   getStats: () => {

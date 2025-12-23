@@ -89,11 +89,11 @@ export default function adminHandlers(io, socket) {
         }
     });
 
-    socket.on('admin_mute_user', ({ targetUuid, durationMins }) => {
+    socket.on('admin_mute_user', ({ targetUuid, durationMins, reason }) => {
         if (!checkAdmin()) return;
 
         try {
-            const { targetName } = adminService.muteUser(targetUuid, durationMins, socket.userData.uuid);
+            const { targetName } = adminService.muteUser(targetUuid, durationMins, socket.userData.uuid, reason);
 
             broadcastUserList(io);
             broadcastUserRoles(io);
@@ -164,5 +164,39 @@ export default function adminHandlers(io, socket) {
         } catch (error) {
             socketResponse.error(socket, 'error', { message: error.message || '更新设置失败' });
         }
+    });
+
+    // 获取脏字过滤设置
+    socket.on('get_profanity_settings', (callback) => {
+        if (!socket.userData || !['root', 'admin'].includes(socket.userData.role)) {
+            socket.emit('error', { message: '权限不足' });
+            return;
+        }
+
+        const settings = {
+            maxViolations: database.getSetting('profanity_max_violations', '3'),
+            muteDuration: database.getSetting('profanity_mute_duration', '30')
+        };
+
+        if (callback) callback(settings);
+    });
+
+    // 更新脏字过滤设置（仅ROOT）
+    socket.on('update_profanity_settings', ({ maxViolations, muteDuration }) => {
+        if (!socket.userData || socket.userData.role !== 'root') {
+            socket.emit('error', { message: '权限不足：仅顶级管理员可修改此设置' });
+            return;
+        }
+
+        database.setSetting('profanity_max_violations', maxViolations.toString());
+        database.setSetting('profanity_mute_duration', muteDuration.toString());
+
+        socket.emit('success', { message: '脏字过滤设置已更新' });
+
+        // 广播给所有管理员
+        io.to('admins').emit('settings_updated', {
+            profanity_max_violations: maxViolations,
+            profanity_mute_duration: muteDuration
+        });
     });
 }

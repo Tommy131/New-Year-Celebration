@@ -98,6 +98,7 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
 
                     {activeTab === 'settings' && (
                         <SettingsTab
+                            isRoot={isRoot}
                             adminActions={adminActions}
                         />
                     )}

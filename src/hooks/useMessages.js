@@ -21,8 +21,9 @@ export const useMessages = () => {
       }]);
     },
 
-    'initial_messages': (initialMessages) => {
-      setMessages(initialMessages);
+    [SOCKET_EVENTS.INITIAL_MESSAGES]: (initialMessages) => {
+      console.log('📨 收到历史消息:', initialMessages?.length || 0, '条');
+      setMessages(Array.isArray(initialMessages) ? initialMessages : []);
     }
   };
 
@@ -31,6 +32,7 @@ export const useMessages = () => {
 
   // 请求初始消息
   useEffect(() => {
+    console.log('📤 请求历史消息...');
     socketEventManager.emit('get_messages');
   }, []);
 

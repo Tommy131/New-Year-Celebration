@@ -4,11 +4,23 @@ import './NewYearEffect.css';
 
 const EMOJI_LIST = ['🏮', '🧨', '🧧', '🎉', '🎊', '✨', '🐲', '🐉', '💰', '🍊', '🎆', '🥂'];
 
+// 祝福语列表
+const BLESSINGS = [
+    '愿你在新的一年里，万事如意',
+    '身体健康，工作顺利',
+    '家庭幸福，笑口常开',
+    '财源广进，好运连连',
+    '心想事成，梦想成真',
+    '平安喜乐，岁岁年年'
+];
+
 export const NewYearEffect = ({ onComplete }) => {
     const [showMainText, setShowMainText] = useState(false);
     const [showSubText, setShowSubText] = useState(false);
     const [showFireworks, setShowFireworks] = useState(false);
     const [emojis, setEmojis] = useState([]);
+    const [blessings, setBlessings] = useState([]);
+    const [showButton, setShowButton] = useState(false);
 
     // Use Ref to keep track of current emojis for the interval cleanup
     const emojisRef = useRef([]);
@@ -18,6 +30,20 @@ export const NewYearEffect = ({ onComplete }) => {
         const timer1 = setTimeout(() => setShowMainText(true), 500);
         const timer2 = setTimeout(() => setShowSubText(true), 1500);
         const timer3 = setTimeout(() => setShowFireworks(true), 1000);
+
+        // Stage 2: Scrolling blessings (start after 3 seconds)
+        const blessingTimers = [];
+        BLESSINGS.forEach((blessing, index) => {
+            const timer = setTimeout(() => {
+                setBlessings(prev => [...prev, { text: blessing, id: index }]);
+            }, 3000 + index * 1500); // 每条祝福间隔1.5秒
+            blessingTimers.push(timer);
+        });
+
+        // Show button after all blessings are displayed
+        const buttonTimer = setTimeout(() => {
+            setShowButton(true);
+        }, 3000 + BLESSINGS.length * 1500 + 1000); // 所有祝福显示完 + 1秒
 
         // Continuous Spawning System for Emojis
         const spawnEmoji = () => {
@@ -54,19 +80,21 @@ export const NewYearEffect = ({ onComplete }) => {
         // Constant stream
         const interval = setInterval(spawnEmoji, 300);
 
-        // Auto complete after 20 seconds if not closed
+        // Auto complete after 30 seconds if not closed
         const timer4 = setTimeout(() => {
             if (onComplete) onComplete();
-        }, 20000);
+        }, 30000);
 
         return () => {
             clearTimeout(timer1);
             clearTimeout(timer2);
             clearTimeout(timer3);
             clearTimeout(timer4);
+            clearTimeout(buttonTimer);
+            blessingTimers.forEach(t => clearTimeout(t));
             clearInterval(interval);
         };
-    }, [onComplete]);
+    }, []);
 
     return (
         <div className="new-year-overlay fixed inset-0 z-[10000] flex flex-col items-center justify-center overflow-hidden pointer-events-none">
@@ -90,12 +118,12 @@ export const NewYearEffect = ({ onComplete }) => {
                 </div>
             ))}
 
-            {/* Main Text Area */}
-            <div className="relative z-10 flex flex-col items-center text-center">
+            {/* Main Text Area - 固定高度防止布局抖动 */}
+            <div className="relative z-10 flex flex-col items-center text-center min-h-screen justify-center">
                 {showMainText && (
                     <div className="animate-ny-text-enter">
                         <h1 className="text-7xl md:text-9xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-500 to-orange-600 drop-shadow-[0_0_30px_rgba(234,179,8,0.5)] tracking-tighter italic">
-                            2026
+                            {new Date().getFullYear() + 1}
                         </h1>
                         <div className="text-5xl md:text-7xl font-bold text-white mt-4 drop-shadow-[0_0_20px_rgba(255,255,255,0.5)] flex items-center gap-4">
                             🏮 新年快乐 🏮
@@ -106,9 +134,20 @@ export const NewYearEffect = ({ onComplete }) => {
                 {showSubText && (
                     <div className="mt-8 animate-fade-in text-2xl md:text-3xl font-medium text-yellow-200/90 tracking-[0.2em] flex flex-col gap-2">
                         <p>HAPPY NEW YEAR</p>
-                        <p className="text-sm tracking-widest text-white/40">愿你在新的一年里，万事如意，岁岁平安</p>
                     </div>
                 )}
+
+                {/* Scrolling Blessings - 固定高度容器，只显示最新的3条祝福 */}
+                <div className="mt-8 flex flex-col gap-3 max-w-2xl h-[280px] justify-end overflow-hidden">
+                    {blessings.slice(-3).map((blessing) => (
+                        <div
+                            key={blessing.id}
+                            className="animate-fade-in-stay-out text-lg md:text-xl font-medium text-white/90 bg-white/10 backdrop-blur-sm px-6 py-3 rounded-full border border-white/20"
+                        >
+                            ✨ {blessing.text} ✨
+                        </div>
+                    ))}
+                </div>
 
                 {/* Decorative Icons */}
                 <div className="mt-12 flex gap-8">
@@ -133,15 +172,17 @@ export const NewYearEffect = ({ onComplete }) => {
                 </div>
             )}
 
-            {/* Manual Close Button */}
-            <button
-                onClick={onComplete}
-                className="absolute bottom-20 z-20 pointer-events-auto bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white px-8 py-3 rounded-full font-bold transition-all hover:scale-110 active:scale-95 group"
-            >
-                <span className="flex items-center gap-2">
-                    进入新的一年 <Rocket className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                </span>
-            </button>
+            {/* Manual Close Button - Only show after blessings complete */}
+            {showButton && (
+                <button
+                    onClick={onComplete}
+                    className="absolute bottom-20 z-20 pointer-events-auto bg-gradient-to-r from-yellow-500 to-orange-600 hover:from-yellow-600 hover:to-orange-700 backdrop-blur-md border-2 border-white/30 text-white px-10 py-4 rounded-full font-bold text-lg transition-all hover:scale-110 active:scale-95 group shadow-2xl animate-bounce-slow"
+                >
+                    <span className="flex items-center gap-3">
+                        进入新的一年 <Rocket className="w-6 h-6 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                    </span>
+                </button>
+            )}
 
             {/* Side Lighting */}
             <div className="absolute inset-0 border-[10px] border-yellow-500/20 animate-pulse-slow pointer-events-none" />
