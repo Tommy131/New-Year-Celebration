@@ -1,106 +1,65 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Sparkles, Heart, Star, Gift, Zap, Wand2, X } from 'lucide-react';
+import { TIMELINE, FALLING_EMOJIS } from './effect/constants';
+import { createParticles, createRings, createStars, createFirework } from './effect/generators';
+import './WishEffect.css';
 
 export const WishEffect = ({ onComplete }) => {
   const [particles, setParticles] = useState([]);
   const [rings, setRings] = useState([]);
   const [stars, setStars] = useState([]);
   const [fireworks, setFireworks] = useState([]);
-  const [showGift, setSGift] = useState(false);
+  const [showGift, setShowGift] = useState(false);
   const [showText, setShowText] = useState(false);
   const [showCloseButton, setShowCloseButton] = useState(false);
 
-  // 使用 ref 来存储定时器，确保可以正确清理
+  // Timer refs for cleanup
   const fireworkIntervalRef = useRef(null);
   const closeButtonTimerRef = useRef(null);
   const giftTimerRef = useRef(null);
   const textTimerRef = useRef(null);
 
   useEffect(() => {
-    // console.log('🎆 特效开始');
+    // Generate initial particles, rings, and stars
+    setParticles(createParticles());
+    setRings(createRings());
+    setStars(createStars());
 
-    // 生成粒子
-    const particleArray = Array.from({ length: 150 }, (_, i) => ({
-      id: i,
-      angle: (Math.PI * 2 * i) / 150,
-      speed: 2 + Math.random() * 4,
-      size: 3 + Math.random() * 10,
-      color: ['#ff6b9d', '#c44569', '#ffa502', '#ff6348', '#ee5a6f', '#f368e0', '#a29bfe', '#6c5ce7'][Math.floor(Math.random() * 8)],
-      delay: Math.random() * 300
-    }));
-
-    // 生成光环
-    const ringArray = Array.from({ length: 8 }, (_, i) => ({
-      id: i,
-      delay: i * 80
-    }));
-
-    // 生成星星
-    const starArray = Array.from({ length: 80 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: 8 + Math.random() * 16,
-      delay: Math.random() * 1500,
-      duration: 1 + Math.random() * 2
-    }));
-
-    setParticles(particleArray);
-    setRings(ringArray);
-    setStars(starArray);
-
-    // 时间轴控制
+    // Timeline control
     giftTimerRef.current = setTimeout(() => {
-      // console.log('🎁 礼物出现');
-      setSGift(true);
-    }, 200);
+      setShowGift(true);
+    }, TIMELINE.GIFT_APPEAR);
 
     textTimerRef.current = setTimeout(() => {
-      // console.log('✨ 文字出现');
       setShowText(true);
-    }, 600);
+    }, TIMELINE.TEXT_APPEAR);
 
-    // 1.5秒后显示关闭按钮
     closeButtonTimerRef.current = setTimeout(() => {
-      // console.log('❌ 显示关闭按钮');
       setShowCloseButton(true);
-    }, 5000);
+    }, TIMELINE.CLOSE_BUTTON_SHOW);
 
-    // 持续生成烟花
+    // Continuous firework generation
     fireworkIntervalRef.current = setInterval(() => {
-      const newFirework = {
-        id: Date.now() + Math.random(),
-        x: 10 + Math.random() * 80,
-        color: ['#ff6b9d', '#c44569', '#ffa502', '#ff6348', '#ee5a6f', '#f368e0', '#a29bfe', '#6c5ce7'][Math.floor(Math.random() * 8)],
-        delay: 0
-      };
-
       setFireworks(prev => {
-        const updated = [...prev, newFirework];
-        // 限制烟花数量
-        return updated.slice(-15);
+        const updated = [...prev, createFirework()];
+        return updated.slice(-TIMELINE.MAX_FIREWORKS);
       });
-    }, 300);
+    }, TIMELINE.FIREWORK_INTERVAL);
 
-    // 清理函数
+    // Cleanup
     return () => {
-      // console.log('🧹 清理特效组件');
-
       if (fireworkIntervalRef.current) {
         clearInterval(fireworkIntervalRef.current);
         fireworkIntervalRef.current = null;
       }
-
       if (closeButtonTimerRef.current) {
         clearTimeout(closeButtonTimerRef.current);
         closeButtonTimerRef.current = null;
       }
-
       if (giftTimerRef.current) {
         clearTimeout(giftTimerRef.current);
         giftTimerRef.current = null;
       }
-
       if (textTimerRef.current) {
         clearTimeout(textTimerRef.current);
         textTimerRef.current = null;
@@ -108,31 +67,23 @@ export const WishEffect = ({ onComplete }) => {
     };
   }, []);
 
-  // 手动关闭特效
   const handleClose = () => {
-    // console.log('👆 用户点击关闭按钮');
-
-    // 清理烟花定时器
     if (fireworkIntervalRef.current) {
       clearInterval(fireworkIntervalRef.current);
       fireworkIntervalRef.current = null;
     }
-
-    // 调用完成回调
     if (onComplete) {
-      // console.log('📞 调用 onComplete 回调');
       onComplete();
     }
   };
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden">
-      {/* 深色遮罩背景 */}
+      {/* Background layers */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-
-      {/* 渐变光效背景 */}
       <div className="absolute inset-0 bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-blue-500/20 animate-pulse-slow" />
 
+      {/* Close button */}
       {showCloseButton && (
         <button
           onClick={handleClose}
@@ -140,23 +91,18 @@ export const WishEffect = ({ onComplete }) => {
           aria-label="关闭特效"
         >
           <div className="relative">
-            {/* 发光背景 */}
             <div className="absolute inset-0 bg-gradient-to-r from-pink-500 to-purple-500 rounded-full blur-xl opacity-60 group-hover:opacity-100 transition-opacity" />
-
-            {/* 按钮主体 */}
             <div className="relative bg-white/10 backdrop-blur-md border-2 border-white/30 rounded-full p-3 hover:bg-white/20 hover:border-white/50 transition-all hover:scale-110 active:scale-95">
               <X className="w-8 h-8 text-white drop-shadow-lg" strokeWidth={3} />
             </div>
           </div>
-
-          {/* 提示文字 */}
           <div className="absolute top-full mt-2 right-0 bg-black/80 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
             点击关闭特效
           </div>
         </button>
       )}
 
-      {/* 光环扩散 */}
+      {/* Rings */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
         {rings.map((ring) => (
           <div
@@ -169,7 +115,7 @@ export const WishEffect = ({ onComplete }) => {
         ))}
       </div>
 
-      {/* 粒子爆炸 */}
+      {/* Particles */}
       <div className="absolute top-1/2 left-1/2">
         {particles.map((particle) => (
           <div
@@ -194,7 +140,7 @@ export const WishEffect = ({ onComplete }) => {
         ))}
       </div>
 
-      {/* 闪烁星星 */}
+      {/* Stars */}
       {stars.map((star) => (
         <div
           key={star.id}
@@ -218,18 +164,13 @@ export const WishEffect = ({ onComplete }) => {
         </div>
       ))}
 
-      {/* 中心区域 */}
+      {/* Center content */}
       <div className="relative z-10 flex flex-col items-center justify-center gap-12">
-
-        {/* 图标特效 */}
+        {/* Gift icon */}
         {showGift && (
           <div className="animate-gift-appear">
             <div className="relative flex items-center justify-center">
-
-              {/* 背景发光 */}
               <div className="absolute w-80 h-80 bg-gradient-to-r from-pink-500/50 via-purple-500/50 to-blue-500/50 rounded-full blur-3xl animate-pulse-glow" />
-
-              {/* 主图标 */}
               <div className="relative z-10">
                 <Gift
                   className="text-pink-400"
@@ -242,7 +183,7 @@ export const WishEffect = ({ onComplete }) => {
                 />
               </div>
 
-              {/* 环绕的小图标 */}
+              {/* Orbiting icons */}
               <div className="absolute inset-0 animate-orbit">
                 <Heart
                   className="absolute text-red-400 animate-bounce-slow"
@@ -297,7 +238,7 @@ export const WishEffect = ({ onComplete }) => {
                 />
               </div>
 
-              {/* 旋转光环装饰 */}
+              {/* Spinning decorations */}
               <div className="absolute inset-0 animate-spin-slow opacity-30">
                 <div className="absolute top-0 left-1/2 w-3 h-3 bg-pink-400 rounded-full -translate-x-1/2" />
                 <div className="absolute bottom-0 left-1/2 w-3 h-3 bg-blue-400 rounded-full -translate-x-1/2" />
@@ -308,7 +249,7 @@ export const WishEffect = ({ onComplete }) => {
           </div>
         )}
 
-        {/* 祝福文字 */}
+        {/* Text */}
         {showText && (
           <div className="animate-text-appear flex flex-col items-center justify-center text-center px-4 relative mt-10">
             <h2 className="text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-400 to-blue-400 mb-6 animate-gradient-x whitespace-nowrap">
@@ -318,9 +259,9 @@ export const WishEffect = ({ onComplete }) => {
               愿你的梦想在新的一年成真！
             </p>
 
-            {/* 飘落的emoji */}
+            {/* Falling emojis */}
             <div className="absolute -top-8 left-1/2 -translate-x-1/2 w-full max-w-2xl">
-              {['🎉', '🎊', '🎁', '🌟', '💫', '✨', '🎈', '🎀', '🌈', '⭐'].map((emoji, i) => (
+              {FALLING_EMOJIS.map((emoji, i) => (
                 <span
                   key={i}
                   className="absolute text-5xl animate-fall pointer-events-none"
@@ -338,7 +279,7 @@ export const WishEffect = ({ onComplete }) => {
         )}
       </div>
 
-      {/* 底部烟花 */}
+      {/* Fireworks */}
       {fireworks.map((firework) => (
         <div
           key={firework.id}
@@ -348,12 +289,9 @@ export const WishEffect = ({ onComplete }) => {
             animationDelay: `${firework.delay}ms`
           }}
         >
-          {/* 烟花发射 */}
           <div className="firework-launch" style={{ '--firework-color': firework.color }}>
             <div className="firework-trail" />
           </div>
-
-          {/* 烟花爆炸 */}
           <div className="firework-explosion" style={{ '--explosion-color': firework.color }}>
             {Array.from({ length: 12 }, (_, i) => (
               <div
@@ -369,7 +307,7 @@ export const WishEffect = ({ onComplete }) => {
         </div>
       ))}
 
-      {/* 边缘闪光 */}
+      {/* Edge glows */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-pink-500 to-transparent animate-slide-right" />
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent animate-slide-left" />
@@ -377,7 +315,7 @@ export const WishEffect = ({ onComplete }) => {
         <div className="absolute top-0 bottom-0 right-0 w-1 bg-gradient-to-b from-transparent via-yellow-500 to-transparent animate-slide-up" />
       </div>
 
-      {/* 角落装饰 */}
+      {/* Corner decorations */}
       <div className="absolute top-8 left-8 animate-spin-slow">
         <Sparkles className="w-12 h-12 text-yellow-400" fill="currentColor" />
       </div>

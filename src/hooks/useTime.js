@@ -24,9 +24,42 @@ export const useTime = () => {
         activeDate = new Date(now);
         activeDate.setMonth(testTime.month);
         activeDate.setDate(testTime.date);
-        activeDate.setHours(testTime.hour);
-        activeDate.setMinutes(testTime.minute);
-        activeDate.setSeconds(now.getSeconds());
+
+        // 🔧 修复: 正确处理分钟和秒的进位
+        const currentSeconds = now.getSeconds();
+        let adjustedMinute = testTime.minute;
+        let adjustedHour = testTime.hour;
+        let adjustedDate = testTime.date;
+        let adjustedMonth = testTime.month;
+
+        // 当秒数达到60时，分钟+1
+        if (currentSeconds >= 60) {
+          adjustedMinute += Math.floor(currentSeconds / 60);
+        }
+
+        // 处理分钟进位到小时
+        if (adjustedMinute >= 60) {
+          adjustedHour += Math.floor(adjustedMinute / 60);
+          adjustedMinute = adjustedMinute % 60;
+        }
+
+        // 处理小时进位到天（跨越午夜）
+        if (adjustedHour >= 24) {
+          adjustedDate += Math.floor(adjustedHour / 24);
+          adjustedHour = adjustedHour % 24;
+
+          // 处理月份切换（12月31日 -> 1月1日）
+          if (adjustedMonth === 11 && adjustedDate > 31) {
+            adjustedMonth = 0;
+            adjustedDate = 1;
+          }
+        }
+
+        activeDate.setMonth(adjustedMonth);
+        activeDate.setDate(adjustedDate);
+        activeDate.setHours(adjustedHour);
+        activeDate.setMinutes(adjustedMinute);
+        activeDate.setSeconds(currentSeconds % 60);
       }
 
       setLocalTime(activeDate);
@@ -66,7 +99,7 @@ export const useTime = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [testMode, testTime, showFireworks, showNewYearEffect]);
+  }, [testMode, testTime, showFireworks, showNewYearEffect, isManualFireworks]);
 
   // 设置测试时间
   const setTestTimePreset = (hour, minute, month = 11, date = 31) => {
@@ -124,6 +157,11 @@ export const useTime = () => {
     setShowNewYearEffect(true);
   };
 
+  // 手动触发倒计时 (模拟进入新年倒计时)
+  const triggerCountdown = () => {
+    setTestTimePreset(23, 59, 11, 31); // 设置为12月31日 23:59
+  };
+
   // 重置为实际时间
   const resetToRealTime = () => {
     setTestMode(false);
@@ -143,6 +181,7 @@ export const useTime = () => {
     setTestTimePreset,
     triggerFireworks,
     triggerNewYearEffect,
+    triggerCountdown,
     resetToRealTime,
   };
 };

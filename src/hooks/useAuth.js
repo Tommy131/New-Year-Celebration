@@ -256,7 +256,12 @@ export const useAuth = () => {
     updateGameConfig: (config) => socketEventManager.emit('admin_update_game_config', config),
     muteUser: (targetUuid, durationMins) => socketEventManager.emit('admin_mute_user', { targetUuid, durationMins }),
     unmuteUser: (targetUuid) => socketEventManager.emit('admin_unmute_user', { targetUuid }),
-    refreshUserRoles: () => socketEventManager.emit('request_user_roles')
+    refreshUserRoles: () => socketEventManager.emit('request_user_roles'),
+    // 新增：更新服务器设置
+    updateSetting: (key, value) => {
+      console.log('⚙️ 更新服务器设置:', { key, value });
+      socketEventManager.emit('admin_update_setting', { key, value });
+    }
   };
 
   return {

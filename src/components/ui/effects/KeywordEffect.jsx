@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ThumbsUp, Heart, Zap } from 'lucide-react';
-import '../../../styles/KeywordEffect.css';
+import './KeywordEffect.css';
 
 export const KeywordEffect = ({ keyword, onComplete }) => {
     const [particles, setParticles] = useState([]);

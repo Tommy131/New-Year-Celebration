@@ -1,0 +1,192 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Header } from '../layouts/header/Header';
+import { FlipClock } from '../ui/clock/FlipClock';
+import { Countdown } from '../ui/clock/Countdown';
+import { Danmaku } from '../features/chat/Danmaku';
+import { ChatRoom } from '../features/chat/ChatRoom';
+import { WishWall } from '../features/wish/WishWall';
+import { TestPanel } from '../features/test-panel';
+import { AdminPanel } from '../features/admin/AdminPanel';
+import { WishEffect } from '../features/wish/WishEffect';
+import { NewYearEffect } from '../ui/effects/NewYearEffect';
+import { KeywordEffect } from '../ui/effects/KeywordEffect';
+import { ForceLogoutHandler } from '../features/auth/ForceLogoutHandler';
+import { BackgroundLayer } from './BackgroundLayer';
+import { FloatingActionMenu } from './FloatingActionMenu';
+import { isAdmin as checkIsAdmin } from '../../utils/permissions';
+import { useSkySystem } from '../../hooks/app/useSkySystem';
+import { useEffectController } from '../../hooks/app/useEffectController';
+import { useRoleChangeNotification } from '../../hooks/app/useRoleChangeNotification';
+import { useTime } from '../../hooks/useTime';
+import { useMessages } from '../../hooks/useMessages';
+import { useWishes } from '../../hooks/useWishes';
+import { useOnlineCount } from '../../hooks/useOnlineCount';
+
+export const AppShell = ({
+    username,
+    role,
+    userColor,
+    profanityList,
+    userList,
+    adminActions,
+    userRolesMap,
+    setNotification,
+    handleLogout
+}) => {
+    const [showAdminPanel, setShowAdminPanel] = useState(false);
+    const [showTestPanel, setShowTestPanel] = useState(false);
+
+    const {
+        localTime,
+        beijingTime,
+        displayTimezone,
+        setDisplayTimezone,
+        countdown,
+        showFireworks,
+        showNewYearEffect,
+        setShowNewYearEffect,
+        currentPreset,
+        setTestTimePreset,
+        triggerFireworks,
+        triggerNewYearEffect,
+        triggerCountdown,
+    } = useTime();
+
+    const { messages, danmakus, sendMessage } = useMessages();
+    const { wishes, sendWish } = useWishes();
+    const { count: onlineCount, onlineUsers, guestInfo } = useOnlineCount();
+
+    const { gradients, isTransitioning, showStars } = useSkySystem(localTime);
+    const {
+        keywordEffect,
+        showWishEffect,
+        triggerKeywordEffect,
+        clearKeywordEffect,
+        triggerWishEffect,
+        clearWishEffect
+    } = useEffectController();
+
+    useRoleChangeNotification({ isLoggedIn: true, username, setNotification });
+
+    const displayTime = displayTimezone === 'local' ? localTime : beijingTime;
+    const timezone = displayTimezone === 'local'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : 'Asia/Shanghai';
+
+    const isAdmin = checkIsAdmin(role);
+
+    // Auto-close admin panel if role changes
+    useEffect(() => {
+        if (!isAdmin) {
+            setShowAdminPanel(false);
+        }
+    }, [isAdmin]);
+
+    const handleSendMessage = useCallback((message) => {
+        triggerKeywordEffect(message);
+        sendMessage(message, username, userColor, timezone);
+        return true;
+    }, [triggerKeywordEffect, sendMessage, username, userColor, timezone]);
+
+    const handleSendWish = useCallback((wish) => {
+        const success = sendWish(wish, username, userColor, timezone);
+        if (success) triggerWishEffect();
+        return success;
+    }, [sendWish, username, userColor, timezone, triggerWishEffect]);
+
+    return (
+        <div className="min-h-screen relative overflow-hidden flex flex-col">
+            <ForceLogoutHandler onLogout={handleLogout} />
+
+            {/* Background */}
+            <BackgroundLayer
+                gradients={gradients}
+                isTransitioning={isTransitioning}
+                showStars={showStars}
+                showFireworks={showFireworks}
+            />
+
+            {/* Admin Panels */}
+            {showTestPanel && (
+                <TestPanel
+                    onTimeChange={setTestTimePreset}
+                    onTriggerFireworks={triggerFireworks}
+                    onTriggerNewYear={triggerNewYearEffect}
+                    onTriggerCountdown={triggerCountdown}
+                    currentPreset={currentPreset}
+                    isOpen={showTestPanel}
+                    onClose={() => setShowTestPanel(false)}
+                />
+            )}
+
+            {showAdminPanel && (
+                <AdminPanel
+                    role={role}
+                    currentUser={username}
+                    profanityList={profanityList}
+                    userList={userList}
+                    adminActions={adminActions}
+                    onClose={() => setShowAdminPanel(false)}
+                />
+            )}
+
+            {/* Effects */}
+            {showNewYearEffect && (
+                <NewYearEffect onComplete={() => setShowNewYearEffect(false)} />
+            )}
+
+            {keywordEffect && (
+                <KeywordEffect
+                    keyword={keywordEffect}
+                    onComplete={clearKeywordEffect}
+                />
+            )}
+
+            {/* Floating Action Menu */}
+            <FloatingActionMenu
+                isAdmin={isAdmin}
+                onOpenAdmin={() => setShowAdminPanel(true)}
+                onOpenTest={() => setShowTestPanel(true)}
+            />
+
+            {/* Main Content */}
+            <div className="relative z-20 flex flex-col min-h-screen">
+                <Header
+                    displayTimezone={displayTimezone}
+                    setDisplayTimezone={setDisplayTimezone}
+                    onlineCount={onlineCount}
+                    onlineUsers={onlineUsers}
+                    guestInfo={guestInfo}
+                    onLogout={handleLogout}
+                />
+
+                <Countdown countdown={countdown} />
+                <Danmaku danmakus={danmakus} userRolesMap={userRolesMap} />
+                <FlipClock displayTime={displayTime} />
+
+                <div className="bg-black/10 backdrop-blur-sm p-4 mt-auto">
+                    <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4">
+                        <ChatRoom
+                            currentUser={username}
+                            messages={messages}
+                            onSendMessage={handleSendMessage}
+                            displayTimezone={displayTimezone}
+                            userRole={role}
+                            adminActions={adminActions}
+                            userRolesMap={userRolesMap}
+                        />
+                        <WishWall
+                            wishes={wishes}
+                            onSendWish={handleSendWish}
+                            currentUser={username}
+                            displayTimezone={displayTimezone}
+                            userRolesMap={userRolesMap}
+                        />
+                    </div>
+                </div>
+
+                {showWishEffect && <WishEffect onComplete={clearWishEffect} />}
+            </div>
+        </div>
+    );
+};

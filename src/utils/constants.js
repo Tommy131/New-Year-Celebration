@@ -11,12 +11,6 @@ export const ROLE_LABELS = {
   [ROLES.USER]: '普通用户',
 };
 
-// ==================== Game States ====================
-export const GAME_STATE = {
-  IDLE: 'IDLE',
-  INVITING: 'INVITING',
-  PLAYING: 'PLAYING',
-};
 
 // ==================== Socket Events ====================
 export const SOCKET_EVENTS = {
@@ -53,13 +47,6 @@ export const SOCKET_EVENTS = {
   ADMIN_USER_LIST: 'admin_user_list',
   ADMIN_PROFANITY_LIST: 'admin_profanity_list',
 
-  // Game
-  IDIOM_GAME_INVITE: 'idiom_game_invite',
-  IDIOM_GAME_STATE: 'idiom_game_state',
-  IDIOM_GAME_JOIN: 'idiom_game_join',
-  IDIOM_GAME_SUBMIT: 'idiom_game_submit',
-  IDIOM_GAME_CHALLENGE: 'idiom_game_challenge',
-  IDIOM_GAME_VOTE: 'idiom_game_vote',
 
   // Generic
   ERROR: 'error',
@@ -112,11 +99,6 @@ export const LIMITS = {
   REFRESH_INTERVAL: 3000,
   DANMAKU_DURATION: 15000,
 
-  // Game limits
-  MIN_PLAYERS: 2,
-  DEFAULT_TURN_TIME: 30,
-  DEFAULT_ASSEMBLY_TIMEOUT: 60,
-  DEFAULT_MUTE_DURATION: 5,
 };
 
 // ==================== Validation ====================
@@ -125,7 +107,6 @@ export const VALIDATION = {
   USERNAME_MAX_LENGTH: 20,
   PASSWORD_MIN_LENGTH: 6,
   EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-  IDIOM_REGEX: /^[\u4e00-\u9fa5]{4}$/,
 };
 
 // ==================== Time Zones ====================

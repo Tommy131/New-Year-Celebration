@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Sparkles, Star, Gift, Crown, Rocket } from 'lucide-react';
-import '../../../styles/NewYearEffect.css';
+import './NewYearEffect.css';
 
 const EMOJI_LIST = ['🏮', '🧨', '🧧', '🎉', '🎊', '✨', '🐲', '🐉', '💰', '🍊', '🎆', '🥂'];
 

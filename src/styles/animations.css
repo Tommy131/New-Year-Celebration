@@ -1,6 +1,3 @@
-/* 导入许愿特效样式 */
-@import './wish-effect.css';
-
 @keyframes danmaku-move {
   0% {
     left: 100%;

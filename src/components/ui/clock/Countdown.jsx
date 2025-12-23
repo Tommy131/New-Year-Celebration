@@ -10,7 +10,7 @@ export const Countdown = ({ countdown }) => {
           {countdown}
         </div>
         <div className="text-3xl text-white mt-4">
-          {countdown === 0 ? '🎊 新年快乐！🎊' : '秒后进入 2025'}
+          {countdown === 0 ? '🎊 新年快乐！🎊' : '秒后进入 2026'}
         </div>
       </div>
     </div>
