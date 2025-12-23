@@ -30,17 +30,29 @@ const App = () => {
   } = useAuth();
 
   const [showRestored, setShowRestored] = useState(false);
-  const prevConnectedRef = useRef(true); // 假设初始是连接的，避免首次加载闪烁
+  const hasHadConnection = useRef(false);
+  const wasDropped = useRef(false);
 
-  // 监听连接恢复
+  // 监听连接恢复 (优化：只有在连接丢失后重新找回才显示，排掉首次加载)
   useEffect(() => {
-    // 只有当之前是断开状态(false)，现在是连接状态(true)时，才显示恢复动画
-    if (!prevConnectedRef.current && isConnected) {
-      setShowRestored(true);
-      const timer = setTimeout(() => setShowRestored(false), 3000);
-      return () => clearTimeout(timer);
+    if (isConnected) {
+      // 如果之前是掉线状态，且系统曾经建立过稳定连接，则触发恢复动画
+      if (wasDropped.current && hasHadConnection.current) {
+        setShowRestored(true);
+        const timer = setTimeout(() => setShowRestored(false), 3000);
+        wasDropped.current = false;
+        return () => clearTimeout(timer);
+      }
+
+      // 记录已连上且处于非掉线状态
+      hasHadConnection.current = true;
+      wasDropped.current = false;
+    } else {
+      // 只有在曾经有过稳定连接的情况下，断开才记为“掉线”
+      if (hasHadConnection.current) {
+        wasDropped.current = true;
+      }
     }
-    prevConnectedRef.current = isConnected;
   }, [isConnected]);
 
   return (
