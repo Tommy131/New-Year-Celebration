@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, RotateCw, RotateCcw } from "lucide-react";
 import { Modal } from "../../ui/common/Modal";
+import Image404Placeholder from "./Image404Placeholder";
 
 export default function PhotoItem({
   photo,
@@ -14,6 +15,7 @@ export default function PhotoItem({
   const [showRotateModal, setShowRotateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tempRotation, setTempRotation] = useState(photo.rotate || 0);
+  const [imageError, setImageError] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const longPressTimer = useRef(null);
   const hasMoved = useRef(false);
@@ -176,7 +178,18 @@ export default function PhotoItem({
             onView();
           }
         }}>
-          <img src={photo.url} alt={photo.thoughts} draggable="false" />
+          {imageError ? (
+            <div className="w-full h-full flex items-center justify-center bg-gray-900">
+              <Image404Placeholder />
+            </div>
+          ) : (
+            <img
+              src={photo.url}
+              alt={photo.thoughts}
+              draggable="false"
+              onError={() => setImageError(true)}
+            />
+          )}
           {photo.thoughts && (
             <div className="polaroid-caption">{photo.thoughts}</div>
           )}
