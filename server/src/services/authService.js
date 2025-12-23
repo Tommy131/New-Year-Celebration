@@ -14,11 +14,13 @@ export const authService = {
         // 1. Check Rate Limiter
         if (loginRateLimiter.isBlocked(ip)) {
             const minutes = loginRateLimiter.getRemainingTime(ip);
+            logger.warn(`Login blocked (Rate Limit - IP): ${ip} attempting ${identifier}`, 'SECURITY');
             throw { message: `尝试次数过多，请${minutes}分钟后再试`, code: 'RATE_LIMIT' };
         }
 
         if (loginRateLimiter.isBlocked(identifier)) {
             const minutes = loginRateLimiter.getRemainingTime(identifier);
+            logger.warn(`Login blocked (Rate Limit - User): ${identifier} from ${ip}`, 'SECURITY');
             throw { message: `该账号尝试次数过多，请${minutes}分钟后再试`, code: 'RATE_LIMIT' };
         }
 
@@ -28,6 +30,7 @@ export const authService = {
         if (!user) {
             loginRateLimiter.addAttempt(ip);
             loginRateLimiter.addAttempt(identifier);
+            logger.warn(`Login failed: Invalid credentials for "${identifier}" from IP ${ip}`, 'AUTH');
             throw { message: '账号或密码错误', code: 'INVALID_CREDENTIALS' };
         }
 
@@ -36,8 +39,10 @@ export const authService = {
             const now = new Date();
             if (user.ban_expires && new Date(user.ban_expires) < now) {
                 database.unbanUser(user.uuid);
+                logger.info(`User automatically unbanned (Expired): ${user.username}`, 'AUTH');
             } else {
                 const fullUser = database.getUserWithBanInfo(user.uuid);
+                logger.warn(`Login rejected (Banned): ${user.username} from ${ip}. Reason: ${fullUser.ban_reason || 'N/A'}`, 'AUTH');
                 throw {
                     message: '您已被封禁',
                     details: {

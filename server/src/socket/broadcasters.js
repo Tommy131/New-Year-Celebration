@@ -3,40 +3,64 @@ import { activeSessions } from './state.js';
 import { logger } from '../utils/logger.js';
 
 /**
- * 广播在线用户列表 (带有基于角色的敏感信息处理)
+ * 广播在线用户列表 (区分已登录用户和匿名连接)
  */
 export const broadcastOnlineUsers = (io) => {
-    const onlineUuids = Array.from(activeSessions.keys());
-    const allUsers = database.getAllUsers();
-    const onlineUsers = allUsers.filter(u => onlineUuids.includes(u.uuid));
+    const allSockets = Array.from(io.sockets.sockets.values());
 
-    Array.from(io.sockets.sockets.values()).forEach(socket => {
-        if (socket.userData) {
-            let filtered;
-            const role = socket.userData.role;
+    // 1. 分类: 已登录用户 和 匿名连接 (Guest)
+    const loggedInUsers = [];
+    const guests = [];
 
-            if (role === 'root') {
-                filtered = onlineUsers.map(u => ({
-                    username: u.username,
-                    ip: u.ip,
-                    email: u.email,
-                    role: u.role,
-                    uuid: u.uuid
-                }));
-            } else if (role === 'admin') {
-                filtered = onlineUsers.map(u => ({
-                    username: u.username,
-                    ip: u.ip,
-                    role: u.role
-                }));
-            } else {
-                filtered = onlineUsers.map(u => ({
-                    username: u.username,
-                    role: u.role
-                }));
-            }
-            socket.emit('online_users_list', filtered);
+    allSockets.forEach(s => {
+        if (s.userData) {
+            loggedInUsers.push({
+                uuid: s.userData.uuid,
+                username: s.userData.username,
+                role: s.userData.role,
+                ip: s.handshake.address,
+                email: s.userData.email
+            });
+        } else {
+            guests.push({
+                id: s.id,
+                ip: s.handshake.address
+            });
         }
+    });
+
+    // 2. 根据接收者角色进行脱敏广播
+    allSockets.forEach(socket => {
+        const role = socket.userData?.role || 'guest';
+
+        let filteredLoggedIn;
+        let filteredGuests;
+
+        // 处理已登录用户数据
+        if (role === 'root') {
+            filteredLoggedIn = loggedInUsers;
+        } else if (role === 'admin') {
+            filteredLoggedIn = loggedInUsers.map(({ uuid, username, role, ip }) => ({ uuid, username, role, ip }));
+        } else {
+            filteredLoggedIn = loggedInUsers.map(({ username, role }) => ({ username, role }));
+        }
+
+        // 处理匿名连接数据 (只有管理员可见详细 IP)
+        if (role === 'root' || role === 'admin') {
+            filteredGuests = guests.map(g => ({ ip: g.ip }));
+        } else {
+            filteredGuests = { count: guests.length };
+        }
+
+        // 发送增强的数据集
+        socket.emit('online_data_v2', {
+            users: filteredLoggedIn,
+            guests: filteredGuests,
+            totalOnline: allSockets.length
+        });
+
+        // 兼容旧版前端监听
+        socket.emit('online_users_list', filteredLoggedIn);
     });
 };
 

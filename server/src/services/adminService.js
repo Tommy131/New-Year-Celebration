@@ -1,5 +1,6 @@
 import { database } from '../database.js';
 import { profanityFilter } from '../profanity.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * Admin Service
@@ -41,6 +42,10 @@ export const adminService = {
 
         const expires = durationHours ? new Date(Date.now() + durationHours * 3600000).toISOString() : null;
         database.banUser(targetUuid, reason, bannerUuid, expires);
+
+        // Detailed audit log
+        const logMsg = `User "${target.username}" BANNED by Admin "${banner.username}". Reason: ${reason || 'N/A'}. Expiry: ${expires || 'Permanent'}`;
+        logger.warn(logMsg, 'ADMIN_ACTION');
 
         return { targetName: target.username, expires };
     },

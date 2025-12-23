@@ -70,7 +70,9 @@ io.on('connection', (socket) => {
     const recentWishes = database.getRecentWishes();
     socket.emit('initial_messages', recentMessages.map(m => ({ ...m, user: m.username, time: m.created_at })));
     socket.emit('initial_wishes', recentWishes.map(w => ({ ...w, user: w.username, time: w.created_at })));
-    io.emit('online_count', io.engine.clientsCount);
+
+    // 广播最新的在线数据 (包含匿名连接)
+    broadcastOnlineUsers(io);
   } catch (err) {
     logger.error('Initial data load error', err);
   }
@@ -90,9 +92,7 @@ io.on('connection', (socket) => {
       logger.info(`User disconnected: ${userData.username}`, 'SOCKET');
     }
 
-    io.emit('online_count', io.engine.clientsCount);
     broadcastOnlineUsers(io);
-
   });
 });
 
