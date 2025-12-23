@@ -1,7 +1,8 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, RotateCw, RotateCcw } from "lucide-react";
 import { Modal } from "../../ui/common/Modal";
 import Image404Placeholder from "./Image404Placeholder";
+import { usePhotoDrag } from "./hooks/usePhotoDrag";
 
 export default function PhotoItem({
   photo,
@@ -11,14 +12,23 @@ export default function PhotoItem({
   onView,
   onModalChange
 }) {
-  const [isDragging, setIsDragging] = useState(false);
   const [showRotateModal, setShowRotateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tempRotation, setTempRotation] = useState(photo.rotate || 0);
   const [imageError, setImageError] = useState(false);
-  const dragStartPos = useRef({ x: 0, y: 0 });
-  const longPressTimer = useRef(null);
-  const hasMoved = useRef(false);
+
+  // 使用拖拽hook处理所有拖拽和长按逻辑
+  const {
+    isDragging,
+    hasMoved,
+    handleMouseDown,
+    handleTouchStart,
+    handleTouchMove,
+    handleTouchEnd
+  } = usePhotoDrag(photo, isOwner, onUpdate, () => {
+    setTempRotation(photo.rotate || 0);
+    setShowRotateModal(true);
+  });
 
   // 通知父组件模态框状态变化
   React.useEffect(() => {
@@ -34,176 +44,6 @@ export default function PhotoItem({
       }
     };
   }, [showRotateModal, showDeleteModal, onModalChange]);
-
-  const handleMouseDown = (e) => {
-    // 总是阻止事件冒泡到photo-wall，避免触发上传
-    e.stopPropagation();
-
-    // 如果点击的是控制按钮，不处理
-    if (e.target.closest('.photo-controls')) {
-      return;
-    }
-
-    if (photo.fixed) {
-      // 固定的照片只能查看
-      return;
-    }
-
-    if (!isOwner) {
-      // 非所有者只能查看
-      return;
-    }
-
-    hasMoved.current = false;
-
-    // 设置长按定时器
-    longPressTimer.current = setTimeout(() => {
-      if (!hasMoved.current) {
-        // 长按且没有移动，触发旋转模态框
-        setTempRotation(photo.rotate || 0);
-        setShowRotateModal(true);
-      }
-    }, 500);
-
-    // 记录拖拽起始位置
-    dragStartPos.current = {
-      x: e.clientX - photo.x,
-      y: e.clientY - photo.y,
-      startX: e.clientX,
-      startY: e.clientY
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  };
-
-  const handleMouseMove = (e) => {
-    // 计算移动距离
-    const dist = Math.sqrt(
-      Math.pow(e.clientX - dragStartPos.current.startX, 2) +
-      Math.pow(e.clientY - dragStartPos.current.startY, 2)
-    );
-
-    // 如果移动超过5px，标记为已移动并取消长按
-    if (dist > 5) {
-      hasMoved.current = true;
-
-      if (longPressTimer.current) {
-        clearTimeout(longPressTimer.current);
-        longPressTimer.current = null;
-      }
-
-      if (!isDragging) {
-        setIsDragging(true);
-      }
-    }
-
-    // 如果正在拖拽，更新位置
-    if (isDragging || hasMoved.current) {
-      const newX = e.clientX - dragStartPos.current.x;
-      const newY = e.clientY - dragStartPos.current.y;
-      onUpdate(photo.id, { x: newX, y: newY });
-    }
-  };
-
-  const handleMouseUp = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-
-    setIsDragging(false);
-
-    // 延迟重置hasMoved，避免拖动结束后立即触发点击
-    setTimeout(() => {
-      hasMoved.current = false;
-    }, 100);
-
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleMouseUp);
-  };
-
-  // 触摸事件处理
-  const handleTouchStart = (e) => {
-    // 总是阻止事件冒泡
-    e.stopPropagation();
-
-    // 如果点击的是控制按钮，不处理
-    if (e.target.closest('.photo-controls')) {
-      return;
-    }
-
-    if (photo.fixed || !isOwner) {
-      return;
-    }
-
-    hasMoved.current = false;
-    const touch = e.touches[0];
-
-    // 设置长按定时器
-    longPressTimer.current = setTimeout(() => {
-      if (!hasMoved.current) {
-        setTempRotation(photo.rotate || 0);
-        setShowRotateModal(true);
-      }
-    }, 500);
-
-    // 记录触摸起始位置
-    dragStartPos.current = {
-      x: touch.clientX - photo.x,
-      y: touch.clientY - photo.y,
-      startX: touch.clientX,
-      startY: touch.clientY
-    };
-  };
-
-  const handleTouchMove = (e) => {
-    const touch = e.touches[0];
-
-    // 计算移动距离
-    const dist = Math.sqrt(
-      Math.pow(touch.clientX - dragStartPos.current.startX, 2) +
-      Math.pow(touch.clientY - dragStartPos.current.startY, 2)
-    );
-
-    // 如果移动超过5px，标记为已移动并取消长按
-    if (dist > 5) {
-      hasMoved.current = true;
-
-      if (longPressTimer.current) {
-        clearTimeout(longPressTimer.current);
-        longPressTimer.current = null;
-      }
-
-      if (!isDragging) {
-        setIsDragging(true);
-      }
-
-      // 阻止页面滚动
-      e.preventDefault();
-    }
-
-    // 如果正在拖拽，更新位置
-    if (isDragging || hasMoved.current) {
-      const newX = touch.clientX - dragStartPos.current.x;
-      const newY = touch.clientY - dragStartPos.current.y;
-      onUpdate(photo.id, { x: newX, y: newY });
-    }
-  };
-
-  const handleTouchEnd = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-
-    setIsDragging(false);
-
-    // 延迟重置hasMoved
-    setTimeout(() => {
-      hasMoved.current = false;
-    }, 100);
-  };
 
   const handleRotate = (degrees) => {
     setTempRotation(prev => prev + degrees);
