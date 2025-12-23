@@ -15,6 +15,7 @@ const MessageList = ({
     displayTimezone,
     openBanModal,
     openMuteModal,
+    onInspectUser,
     messagesEndRef
 }) => {
     // Helper to check can ban
@@ -57,8 +58,10 @@ const MessageList = ({
                                 <span
                                     className={cn(
                                         "font-semibold text-sm transition-all duration-300",
-                                        currentRole === ROLES.ROOT && "text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]"
+                                        currentRole === ROLES.ROOT && "text-yellow-300 drop-shadow-[0_0_2px_rgba(251,191,36,0.8)]",
+                                        userRole !== ROLES.USER && "cursor-pointer hover:underline"
                                     )}
+                                    onClick={() => userRole !== ROLES.USER && onInspectUser && onInspectUser(msg.user_uuid || msg.user)}
                                     style={{
                                         color: currentRole === ROLES.ROOT
                                             ? undefined

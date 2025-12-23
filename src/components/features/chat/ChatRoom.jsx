@@ -17,6 +17,7 @@ export const ChatRoom = ({
   userRole,
   adminActions,
   userRolesMap,
+  onInspectUser,
 }) => {
   const [message, setMessage] = useState('');
   const messagesEndRef = useRef(null);
@@ -72,6 +73,7 @@ export const ChatRoom = ({
         displayTimezone={displayTimezone}
         openBanModal={moderation.openBanModal}
         openMuteModal={moderation.openMuteModal}
+        onInspectUser={onInspectUser}
         messagesEndRef={messagesEndRef}
       />
 

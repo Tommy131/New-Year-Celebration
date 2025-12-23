@@ -21,7 +21,7 @@ const getSocketURL = () => {
   return window.location.origin;
 };
 
-const SOCKET_URL = getSocketURL();
+export const SOCKET_URL = getSocketURL();
 
 console.log('🔌 连接到服务器:', SOCKET_URL);
 

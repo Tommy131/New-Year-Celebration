@@ -4,6 +4,9 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import 'dotenv/config';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
 // 导入业务逻辑
 import { database } from './src/database.js';
@@ -18,9 +21,13 @@ import { broadcastOnlineUsers, broadcastUserRoles } from './src/socket/broadcast
 import authHandlers from './src/socket/handlers/auth.js';
 import chatHandlers from './src/socket/handlers/chat.js';
 import adminHandlers from './src/socket/handlers/admin.js';
+import { setupPhotoHandlers } from './src/socket/handlers/photoHandlers.js';
 
 const app = express();
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  crossOriginEmbedderPolicy: false,
+}));
 const server = createServer(app);
 
 // 1. 初始化数据库与安全配置
@@ -75,7 +82,62 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// 4. Socket.io 初始化
+// 5. 静态文件服务 - 提供上传的照片
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+app.use('/uploads', express.static(join(__dirname, 'uploads')));
+
+// 6. 照片上传路由
+import { photoUpload } from './src/utils/photoUpload.js';
+
+app.post('/api/upload-photo', photoUpload.single('photo'), (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: '没有上传文件' });
+    }
+
+    // 1. 计算文件 MD5
+    const fileBuffer = fs.readFileSync(req.file.path);
+    const hashSum = crypto.createHash('md5');
+    hashSum.update(fileBuffer);
+    const md5 = hashSum.digest('hex');
+
+    // 2. 检查数据库中是否存在相同 MD5 的照片
+    const existingPhoto = database.getPhotoByMd5(md5);
+    if (existingPhoto) {
+      // 如果存在，删除新上传的文件，直接使用旧照片
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (e) {
+        console.error('Error deleting duplicate file:', e);
+      }
+
+      return res.json({
+        success: true,
+        url: existingPhoto.url,
+        filename: path.basename(existingPhoto.url),
+        md5: md5,
+        isDuplicate: true
+      });
+    }
+
+    // 正常返回文件URL和MD5
+    const fileUrl = `/uploads/photos/${req.file.filename}`;
+    res.json({
+      success: true,
+      url: fileUrl,
+      filename: req.file.filename,
+      md5: md5
+    });
+  } catch (error) {
+    console.error('Upload error:', error);
+    res.status(500).json({ error: '上传失败' });
+  }
+});
+
+// 7. Socket.io 初始化
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
@@ -108,6 +170,7 @@ io.on('connection', (socket) => {
   authHandlers(io, socket);
   chatHandlers(io, socket);
   adminHandlers(io, socket);
+  setupPhotoHandlers(io, socket);
 
   // 断开连接处理
   socket.on('disconnect', () => {

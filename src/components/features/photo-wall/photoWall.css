@@ -213,3 +213,36 @@
   width: 100vw !important;
   height: 100vh !important;
 }
+
+/* 相机闪光灯特效 */
+.camera-flash {
+  position: fixed;
+  inset: 0;
+  background: white;
+  z-index: 9999;
+  pointer-events: none;
+  animation: flash 0.8s ease-out forwards;
+}
+
+@keyframes flash {
+  0% { opacity: 1; }
+  10% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+/* 拍立得滑出动画 */
+.photo-item.new-photo-animation {
+  z-index: 1000 !important;
+  animation: polaroid-entrance 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes polaroid-entrance {
+  0% {
+    transform: translate3d(var(--initial-x), 100vh, 500px) rotate(0deg) scale(0.3);
+    opacity: 0;
+  }
+  100% {
+    /* 100% 状态由 inline style 接管，这里主要做 0% 到 100% 的过渡环境 */
+    opacity: 1;
+  }
+}

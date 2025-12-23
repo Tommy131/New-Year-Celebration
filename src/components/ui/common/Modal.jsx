@@ -85,7 +85,7 @@ export const Modal = ({
     return (
         <div
             className={cn(
-                "fixed inset-0 z-[10001] flex items-center justify-center p-4 transition-all duration-300",
+                "fixed inset-0 z-[10050] flex items-center justify-center p-4 transition-all duration-300",
                 isAnimating ? "opacity-100" : "opacity-0"
             )}
             onClick={handleClose}
@@ -179,7 +179,7 @@ export const Toast = ({ isOpen, message, type = 'info', onClose }) => {
     return (
         <div
             className={cn(
-                "fixed top-6 right-6 z-[10001] transform transition-all duration-300",
+                "fixed top-6 right-6 z-[10010] transform transition-all duration-300",
                 isVisible ? "translate-x-0 opacity-100" : "translate-x-full opacity-0"
             )}
         >

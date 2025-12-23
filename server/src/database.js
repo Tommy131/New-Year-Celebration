@@ -69,7 +69,51 @@ db.exec(`
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_uuid) REFERENCES users(uuid)
   );
+
+  CREATE TABLE IF NOT EXISTS photos (
+    id TEXT PRIMARY KEY,
+    user_uuid TEXT,
+    username TEXT,
+    url TEXT NOT NULL,
+    time TEXT,
+    thoughts TEXT,
+    x REAL DEFAULT 0,
+    y REAL DEFAULT 0,
+    rotate REAL DEFAULT 0,
+    scale REAL DEFAULT 1,
+    fixed INTEGER DEFAULT 0,
+    likes INTEGER DEFAULT 0,
+    is_violated INTEGER DEFAULT 0,
+    violation_reason TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    md5 TEXT,
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
+
+  CREATE TABLE IF NOT EXISTS photo_comments (
+    id TEXT PRIMARY KEY,
+    photo_id TEXT,
+    user_uuid TEXT,
+    username TEXT,
+    text TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(photo_id) REFERENCES photos(id),
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
+
+  CREATE TABLE IF NOT EXISTS photo_likes (
+    photo_id TEXT,
+    user_uuid TEXT,
+    PRIMARY KEY(photo_id, user_uuid),
+    FOREIGN KEY(photo_id) REFERENCES photos(id),
+    FOREIGN KEY(user_uuid) REFERENCES users(uuid)
+  );
 `);
+
+// 补丁：为旧版数据库添加 md5 字段
+try {
+  db.prepare('ALTER TABLE photos ADD COLUMN md5 TEXT').run();
+} catch (e) {}
 
 // Migration helpers
 const addColumn = (table, column, type) => {
@@ -319,5 +363,159 @@ export const database = {
   setSetting: (key, value) => {
     const stmt = db.prepare('INSERT OR REPLACE INTO global_settings (key, value) VALUES (?, ?)');
     stmt.run(key, value.toString());
+  },
+
+  // Photo operations
+  createPhoto: (userUuid, username, url, time, thoughts, x, y, md5) => {
+    const id = uuidv4();
+    const stmt = db.prepare('INSERT INTO photos (id, user_uuid, username, url, time, thoughts, x, y, md5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    stmt.run(id, userUuid, username, url, time, thoughts, x, y, md5);
+    const createdAt = new Date().toISOString();
+    return {
+      id, userId: username, url, time, thoughts, x, y, md5,
+      rotate: 0, scale: 1, fixed: 0, likes: 0,
+      isViolated: false, violationReason: null,
+      isLikedByMe: false,
+      createdAt,
+      comments: []
+    };
+  },
+
+  getAllPhotos: (currentUserUuid) => {
+    const photos = db.prepare('SELECT * FROM photos ORDER BY created_at ASC').all();
+    // 为每张照片获取评论和点赞状态
+    return photos.map(photo => {
+      let isLikedByMe = false;
+      if (currentUserUuid) {
+        const liked = db.prepare('SELECT 1 FROM photo_likes WHERE photo_id = ? AND user_uuid = ?').get(photo.id, currentUserUuid);
+        isLikedByMe = !!liked;
+      }
+
+      return {
+        id: photo.id,
+        userId: photo.username,
+        userUuid: photo.user_uuid,
+        url: photo.url,
+        time: photo.time,
+        thoughts: photo.thoughts,
+        x: photo.x,
+        y: photo.y,
+        rotate: photo.rotate,
+        scale: photo.scale,
+        fixed: photo.fixed === 1,
+        likes: photo.likes,
+        isViolated: photo.is_violated === 1,
+        violationReason: photo.violation_reason,
+        isLikedByMe,
+        createdAt: photo.created_at,
+        md5: photo.md5,
+        comments: database.getPhotoComments(photo.id)
+      };
+    });
+  },
+
+  getPhotoByMd5: (md5) => {
+    return db.prepare('SELECT * FROM photos WHERE md5 = ? LIMIT 1').get(md5);
+  },
+
+  getPhotoById: (id) => {
+    return db.prepare('SELECT * FROM photos WHERE id = ?').get(id);
+  },
+
+  updatePhoto: (id, updates) => {
+    const fields = [];
+    const values = [];
+
+    if (updates.x !== undefined) {
+      fields.push('x = ?');
+      values.push(updates.x);
+    }
+    if (updates.y !== undefined) {
+      fields.push('y = ?');
+      values.push(updates.y);
+    }
+    if (updates.rotate !== undefined) {
+      fields.push('rotate = ?');
+      values.push(updates.rotate);
+    }
+    if (updates.scale !== undefined) {
+      fields.push('scale = ?');
+      values.push(updates.scale);
+    }
+    if (updates.fixed !== undefined) {
+      fields.push('fixed = ?');
+      values.push(updates.fixed ? 1 : 0);
+    }
+    if (updates.is_violated !== undefined) {
+      fields.push('is_violated = ?');
+      values.push(updates.is_violated ? 1 : 0);
+    }
+    if (updates.violation_reason !== undefined) {
+      fields.push('violation_reason = ?');
+      values.push(updates.violation_reason);
+    }
+
+    if (fields.length > 0) {
+      values.push(id);
+      const stmt = db.prepare(`UPDATE photos SET ${fields.join(', ')} WHERE id = ?`);
+      stmt.run(...values);
+    }
+  },
+
+  deletePhoto: (id) => {
+    // 先删除评论和点赞
+    db.prepare('DELETE FROM photo_comments WHERE photo_id = ?').run(id);
+    db.prepare('DELETE FROM photo_likes WHERE photo_id = ?').run(id);
+    // 再删除照片
+    db.prepare('DELETE FROM photos WHERE id = ?').run(id);
+  },
+
+  countPhotosByUrl: (url) => {
+    const result = db.prepare('SELECT COUNT(*) as count FROM photos WHERE url = ?').get(url);
+    return result ? result.count : 0;
+  },
+
+  togglePhotoLike: (photoId, userUuid) => {
+    const existing = db.prepare('SELECT 1 FROM photo_likes WHERE photo_id = ? AND user_uuid = ?').get(photoId, userUuid);
+
+    if (existing) {
+      // 取消点赞
+      db.prepare('DELETE FROM photo_likes WHERE photo_id = ? AND user_uuid = ?').run(photoId, userUuid);
+      db.prepare('UPDATE photos SET likes = MAX(0, likes - 1) WHERE id = ?').run(photoId);
+      return { liked: false };
+    } else {
+      // 添加点赞
+      db.prepare('INSERT INTO photo_likes (photo_id, user_uuid) VALUES (?, ?)').run(photoId, userUuid);
+      db.prepare('UPDATE photos SET likes = likes + 1 WHERE id = ?').run(photoId);
+      return { liked: true };
+    }
+  },
+
+  // Photo comment operations
+  addPhotoComment: (photoId, userUuid, username, text) => {
+    const id = uuidv4();
+    const created_at = new Date().toISOString();
+    const stmt = db.prepare('INSERT INTO photo_comments (id, photo_id, user_uuid, username, text) VALUES (?, ?, ?, ?, ?)');
+    stmt.run(id, photoId, userUuid, username, text);
+    return { id, photoId, userUuid, username, text, created_at };
+  },
+
+  getPhotoComments: (photoId) => {
+    const stmt = db.prepare('SELECT id, user_uuid, username, text, created_at FROM photo_comments WHERE photo_id = ? ORDER BY created_at ASC');
+    return stmt.all(photoId).map(c => ({
+      id: c.id,
+      userUuid: c.user_uuid,
+      username: c.username,
+      text: c.text,
+      createdAt: c.created_at
+    }));
+  },
+
+  deletePhotoComment: (id) => {
+    db.prepare('DELETE FROM photo_comments WHERE id = ?').run(id);
+  },
+
+  getCommentById: (id) => {
+    return db.prepare('SELECT * FROM photo_comments WHERE id = ?').get(id);
   }
 };

@@ -11,7 +11,7 @@ import MutesTab from './tabs/MutesTab';
 import ProfanityTab from './tabs/ProfanityTab';
 import SettingsTab from './tabs/SettingsTab';
 
-export const AdminPanel = ({ role, currentUser, profanityList, userList, adminActions, onClose }) => {
+export const AdminPanel = ({ role, currentUser, profanityList, userList, adminActions, onClose, onInspectUser }) => {
     const [activeTab, setActiveTab] = useState('users');
 
     // 权限检查
@@ -72,6 +72,7 @@ export const AdminPanel = ({ role, currentUser, profanityList, userList, adminAc
                             currentUser={currentUser}
                             isRoot={isRoot}
                             adminActions={adminActions}
+                            onInspectUser={onInspectUser}
                         />
                     )}
 

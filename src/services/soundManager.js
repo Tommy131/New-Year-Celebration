@@ -24,7 +24,7 @@ class SoundManager {
             KEYWORD: 'https://upload.wikimedia.org/wikipedia/commons/e/e9/Success_sound_effect.ogg',
             HEARTBEAT: 'https://upload.wikimedia.org/wikipedia/commons/a/a2/Heartbeat_Sound.ogg',
             COUNTDOWN: 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Human_Voice_Count_Down_10_to_0.ogg', // 假设存在该链接或相似替代
-            CAMERA_SHUTTER: 'https://actions.google.com/sounds/v1/tools/camera_shutter.ogg' // 相机快门音效
+            CAMERA_SHUTTER: 'https://upload.wikimedia.org/wikipedia/commons/3/3b/Camera_shutter_click_01.ogg' // 相机快门音效
         };
 
         // 绑定外部 API

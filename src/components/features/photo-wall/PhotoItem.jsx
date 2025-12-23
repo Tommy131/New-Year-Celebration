@@ -1,21 +1,57 @@
-import React, { useState } from "react";
-import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, RotateCw, RotateCcw } from "lucide-react";
+import React, { useState, useRef } from 'react';
+import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, ShieldAlert, ShieldCheck, RotateCcw, RotateCw } from "lucide-react";
 import { Modal } from "../../ui/common/Modal";
 import Image404Placeholder from "./Image404Placeholder";
+import ViolationPlaceholder from "./ViolationPlaceholder";
 import { usePhotoDrag } from "./hooks/usePhotoDrag";
+import { secureImageService } from "./services/secureImageService";
 
 export default function PhotoItem({
   photo,
   isOwner,
+  isAdmin,
+  isHighlighted,
   onUpdate,
   onDelete,
+  onViolate,
   onView,
-  onModalChange
+  onModalChange,
 }) {
   const [showRotateModal, setShowRotateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tempRotation, setTempRotation] = useState(photo.rotate || 0);
   const [imageError, setImageError] = useState(false);
+  const [displayUrl, setDisplayUrl] = useState('');
+  const [isApplyingNewAnimation, setIsApplyingNewAnimation] = useState(photo.isNew || false);
+  const photoItemRef = useRef(null);
+
+  // 处理安全图片加载 (Blob 加密)
+  React.useEffect(() => {
+    let isMounted = true;
+
+    const loadSecureImage = async () => {
+      if (!photo.url) return;
+      const url = await secureImageService.getSecureUrl(photo.url);
+      if (isMounted) {
+        setDisplayUrl(url);
+      }
+    };
+
+    loadSecureImage();
+
+    // 如果是新照片，显示动画后重置标志
+    if (photo.isNew) {
+      const timer = setTimeout(() => {
+        setIsApplyingNewAnimation(false);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+
+    return () => {
+      isMounted = false;
+      // 注意：这里不主动 revoke，由服务层统一管理或在列表销毁时管理
+    };
+  }, [photo.url]);
 
   // 使用拖拽hook处理所有拖拽和长按逻辑
   const {
@@ -28,7 +64,7 @@ export default function PhotoItem({
   } = usePhotoDrag(photo, isOwner, onUpdate, () => {
     setTempRotation(photo.rotate || 0);
     setShowRotateModal(true);
-  });
+  }, photoItemRef);
 
   // 通知父组件模态框状态变化
   React.useEffect(() => {
@@ -44,6 +80,18 @@ export default function PhotoItem({
       }
     };
   }, [showRotateModal, showDeleteModal, onModalChange]);
+
+  React.useEffect(() => {
+    const element = photoItemRef.current;
+    if (!element) return;
+
+    // 添加非passive的touchmove监听器
+    element.addEventListener('touchmove', handleTouchMove, { passive: false });
+
+    return () => {
+      element.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, [handleTouchMove]);
 
   const handleRotate = (degrees) => {
     setTempRotation(prev => prev + degrees);
@@ -85,38 +133,60 @@ export default function PhotoItem({
   return (
     <>
       <div
-        className={`photo-item ${photo.fixed ? 'fixed' : ''} ${isDragging ? 'dragging' : ''}`}
+        ref={photoItemRef}
+        className={`photo-item ${photo.fixed ? 'fixed' : ''} ${isDragging ? 'dragging' : ''} ${isHighlighted ? 'highlighted' : ''} ${isApplyingNewAnimation ? 'new-photo-animation' : ''}`}
         style={{
-          transform: `translate3d(${photo.x}px, ${photo.y}px, 0) rotate(${photo.rotate || 0}deg) scale(${photo.scale || 1})`,
-          zIndex: isDragging ? 100 : (photo.fixed ? 5 : 10),
-          cursor: photo.fixed ? 'pointer' : (isOwner ? 'grab' : 'pointer')
+          transform: isApplyingNewAnimation
+            ? `translate3d(${photo.x}px, ${photo.y}px, 0) rotate(${photo.rotate || 0}deg) scale(${photo.scale || 1})`
+            : `translate3d(${photo.x}px, ${photo.y}px, 0) rotate(${photo.rotate || 0}deg) scale(${isHighlighted ? (photo.scale || 1) * 1.05 : (photo.scale || 1)})`,
+          zIndex: isDragging || isHighlighted ? 100 : (photo.fixed ? 5 : 10),
+          boxShadow: isHighlighted ? '0 0 0 4px #ef4444, 0 20px 50px rgba(239, 68, 68, 0.4)' : undefined,
+          cursor: photo.fixed ? 'pointer' : (isOwner ? 'grab' : 'pointer'),
+          '--initial-x': `${photo.x}px`
         }}
         onMouseDown={handleMouseDown}
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
         <div className="polaroid" onClick={(e) => {
           e.stopPropagation();
+          // 如果照片违规且不是管理员，禁止查看
+          if (photo.isViolated && !isAdmin) return;
+
           // 如果刚刚拖动过，不触发查看
           if (!hasMoved.current) {
             onView();
           }
         }}>
-          {imageError ? (
+          {photo.isViolated && !isAdmin ? (
+            <div className="w-full h-full flex items-center justify-center bg-gray-900 aspect-[4/3]">
+              <ViolationPlaceholder />
+            </div>
+          ) : imageError ? (
             <div className="w-full h-full flex items-center justify-center bg-gray-900">
               <Image404Placeholder />
             </div>
           ) : (
-            <img
-              src={photo.url}
-              alt={photo.thoughts}
-              draggable="false"
-              onError={() => setImageError(true)}
-            />
+            <div className="relative group/img">
+              <img
+                src={displayUrl || photo.url}
+                alt={photo.thoughts}
+                draggable="false"
+                onError={() => setImageError(true)}
+              />
+              {photo.isViolated && isAdmin && (
+                <div className="absolute inset-0 bg-red-500/20 flex flex-col items-center justify-center backdrop-blur-[2px] opacity-0 group-hover/img:opacity-100 transition-opacity">
+                  <ShieldAlert size={40} className="text-white drop-shadow-lg mb-2" />
+                  <span className="text-white text-[10px] font-bold bg-red-600 px-2 py-0.5 rounded shadow-lg">违规 (仅管理可见)</span>
+                </div>
+              )}
+            </div>
           )}
-          {photo.thoughts && (
+          {(photo.thoughts && (!photo.isViolated || isAdmin)) && (
             <div className="polaroid-caption">{photo.thoughts}</div>
+          )}
+          {photo.isViolated && !isAdmin && (
+            <div className="polaroid-caption text-red-500 font-bold">内容违规</div>
           )}
         </div>
 
@@ -124,6 +194,15 @@ export default function PhotoItem({
           <button className="photo-control-btn" title="查看详情" onClick={(e) => { e.stopPropagation(); onView(); }}>
             <Eye size={16} />
           </button>
+          {isAdmin && (
+            <button
+              className={`photo-control-btn ${photo.isViolated ? 'text-green-400 bg-green-400/10' : 'text-orange-400 bg-orange-400/10'}`}
+              title={photo.isViolated ? "恢复正常" : "标记违规"}
+              onClick={(e) => { e.stopPropagation(); onViolate(); }}
+            >
+              {photo.isViolated ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}
+            </button>
+          )}
           {isOwner && (
             <>
               {!photo.fixed && (

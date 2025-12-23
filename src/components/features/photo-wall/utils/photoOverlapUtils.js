@@ -66,9 +66,13 @@ export const findNonOverlappingPosition = (newPhoto, existingPhotos) => {
     adjustedPhoto.x = newPhoto.x + Math.cos(angle) * radius;
     adjustedPhoto.y = newPhoto.y + Math.sin(angle) * radius;
 
-    // 确保在可视范围内
-    adjustedPhoto.x = Math.max(50, Math.min(window.innerWidth - 300, adjustedPhoto.x));
-    adjustedPhoto.y = Math.max(50, Math.min(window.innerHeight - 400, adjustedPhoto.y));
+    // 确保在画布范围内
+    const wall = document.querySelector('.photo-wall');
+    const wallW = wall ? wall.clientWidth : window.innerWidth;
+    const wallH = wall ? wall.clientHeight : window.innerHeight;
+
+    adjustedPhoto.x = Math.max(20, Math.min(wallW - 250, adjustedPhoto.x));
+    adjustedPhoto.y = Math.max(20, Math.min(wallH - 350, adjustedPhoto.y));
   }
 
   return adjustedPhoto;

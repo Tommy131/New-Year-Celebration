@@ -40,6 +40,7 @@ export const LoginForm = ({
         message: errorMessage,
         type: 'error'
       });
+      setIsSuccess(false); // Reset success state if an error message comes in
     }
   }, [errorMessage]);
 
@@ -85,6 +86,7 @@ export const LoginForm = ({
   const clearError = () => {
     if (modalConfig.isOpen) setModalConfig(prev => ({ ...prev, isOpen: false }));
     if (setErrorMessage) setErrorMessage('');
+    setIsSuccess(false);
   };
 
   // 渲染加载中状态 (解决闪烁)
@@ -236,7 +238,7 @@ export const LoginForm = ({
 
       <Modal
         isOpen={modalConfig.isOpen}
-        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
+        onClose={clearError}
         title={modalConfig.title}
         message={modalConfig.message}
         type={modalConfig.type}

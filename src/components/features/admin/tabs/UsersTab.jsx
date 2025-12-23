@@ -3,7 +3,7 @@ import { ArrowUpDown } from 'lucide-react';
 import UserRow from './UserRow';
 import { useAdminUsers } from '../hooks/useAdminUsers';
 
-const UsersTab = ({ userList, role, currentUser, isRoot, adminActions }) => {
+const UsersTab = ({ userList, role, currentUser, isRoot, adminActions, onInspectUser }) => {
     const {
         sortedUserList,
         sortByDateDesc,
@@ -40,6 +40,7 @@ const UsersTab = ({ userList, role, currentUser, isRoot, adminActions }) => {
                     isRoot={isRoot}
                     muteDurationInput={muteDurationInput}
                     adminActions={adminActions}
+                    onInspectUser={onInspectUser}
                 />
             ))}
         </div>

@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
-import { RefreshCw, Clock, Ban, UserPlus, Globe } from 'lucide-react';
+import { RefreshCw, Clock, Ban, UserPlus, Globe, Eye } from 'lucide-react';
 import { ROLES } from '../../../../utils/constants';
 import { RoleBadge, StatusIndicator } from '../../../ui/common';
 import { getAdminPermissions } from '../utils/adminPermissions';
 
-const UserRow = ({ user, currentUser, role, isRoot, muteDurationInput, adminActions }) => {
+const UserRow = ({ user, currentUser, role, isRoot, muteDurationInput, adminActions, onInspectUser }) => {
     const permissions = getAdminPermissions({
         currentUser,
         currentUserRole: role,
@@ -80,6 +80,13 @@ const UserRow = ({ user, currentUser, role, isRoot, muteDurationInput, adminActi
                         )}
                     </>
                 )}
+                <button
+                    onClick={() => onInspectUser && onInspectUser(user)}
+                    className="p-2 rounded-lg bg-blue-600/10 text-blue-500 hover:bg-blue-600 hover:text-white transition-all shadow-lg"
+                    title="查看详情/足迹"
+                >
+                    <Eye className="w-4 h-4" />
+                </button>
             </div>
         </div>
     );

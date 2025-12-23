@@ -1,14 +1,23 @@
-import React, { useState, useRef } from "react";
-import { v4 as uuid } from "uuid";
-import { ImagePlus, X, Upload } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { X, Upload } from "lucide-react";
 import { Modal } from "../../ui/common/Modal";
 
-export default function UploadPanel({ onUpload, currentUserId, isOpen, onOpenChange }) {
+export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
+  // 获取今天的日期 (YYYY-MM-DD)
+  const getTodayDate = () => new Date().toISOString().split('T')[0];
+
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [time, setTime] = useState("");
+  const [time, setTime] = useState(getTodayDate());
   const [thoughts, setThoughts] = useState("");
   const fileInputRef = useRef(null);
+
+  // 当打开时，确保日期重置为今天
+  useEffect(() => {
+    if (isOpen) {
+      setTime(getTodayDate());
+    }
+  }, [isOpen]);
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -22,18 +31,11 @@ export default function UploadPanel({ onUpload, currentUserId, isOpen, onOpenCha
     if (!file) return;
 
     onUpload({
-      id: uuid(),
-      userId: currentUserId,
-      url: preview,
+      file,  // 传递文件对象
       time,
       thoughts,
       x: Math.random() * (window.innerWidth - 300) + 50,
-      y: Math.random() * (window.innerHeight - 400) + 50,
-      rotate: (Math.random() - 0.5) * 20,
-      likes: 0,
-      comments: [],
-      fixed: false,
-      scale: 1
+      y: Math.random() * (window.innerHeight - 400) + 50
     });
 
     handleClose();
@@ -43,7 +45,7 @@ export default function UploadPanel({ onUpload, currentUserId, isOpen, onOpenCha
     onOpenChange(false);
     setFile(null);
     setPreview(null);
-    setTime("");
+    setTime(getTodayDate());
     setThoughts("");
   };
 
@@ -85,11 +87,12 @@ export default function UploadPanel({ onUpload, currentUserId, isOpen, onOpenCha
 
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄时间</label>
+            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄日期</label>
             <input
-              placeholder="例如：2024年12月31日 跨年夜"
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50"
+              type="date"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500/50 [color-scheme:dark]"
               value={time}
+              max={getTodayDate()}
               onChange={e => setTime(e.target.value)}
             />
           </div>

@@ -1,5 +1,4 @@
 import { database } from '../database.js';
-import { activeSessions } from './state.js';
 import { logger } from '../utils/logger.js';
 
 /**

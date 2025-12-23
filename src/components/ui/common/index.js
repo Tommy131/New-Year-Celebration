@@ -8,3 +8,4 @@ export * from './StatusIndicator';
 export * from './Button';
 export * from './Modal';
 export * from './ConnectionStatus';
+export { default as ConfirmModal } from './ConfirmModal';

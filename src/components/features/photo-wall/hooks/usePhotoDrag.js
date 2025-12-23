@@ -3,7 +3,7 @@ import { useState, useRef } from 'react';
 /**
  * 照片拖拽和长按逻辑Hook
  */
-export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal) => {
+export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elementRef) => {
   const [isDragging, setIsDragging] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const longPressTimer = useRef(null);
@@ -67,8 +67,36 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal) => {
     }
 
     if (isDragging || hasMoved.current) {
-      const newX = e.clientX - dragStartPos.current.x;
-      const newY = e.clientY - dragStartPos.current.y;
+      let newX = e.clientX - dragStartPos.current.x;
+      let newY = e.clientY - dragStartPos.current.y;
+
+      // 边界限制逻辑
+      if (elementRef.current) {
+        const element = elementRef.current;
+        const container = element.offsetParent;
+        if (container) {
+          const containerW = container.clientWidth;
+          const containerH = container.clientHeight;
+          const elementW = element.offsetWidth;
+          const elementH = element.offsetHeight;
+
+          // 考虑缩放后的实际尺寸（transform-origin 默认是 center）
+          const scale = photo.scale || 1;
+          const scaledW = elementW * scale;
+          const scaledH = elementH * scale;
+
+          // 计算由于缩放导致的边缘偏移量
+          const widthDiff = (scaledW - elementW) / 2;
+          const heightDiff = (scaledH - elementH) / 2;
+
+          // 钳制范围：保证缩放后的边缘不超出容器
+          // minX: 边缘偏移量 + 安全边距
+          // maxX: 容器宽 - 元素宽 - 边缘偏移量 - 安全边距
+          newX = Math.max(widthDiff + 10, Math.min(containerW - elementW - widthDiff - 10, newX));
+          newY = Math.max(heightDiff + 10, Math.min(containerH - elementH - heightDiff - 10, newY));
+        }
+      }
+
       onUpdate(photo.id, { x: newX, y: newY });
     }
   };
@@ -136,8 +164,31 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal) => {
     }
 
     if (isDragging || hasMoved.current) {
-      const newX = touch.clientX - dragStartPos.current.x;
-      const newY = touch.clientY - dragStartPos.current.y;
+      let newX = touch.clientX - dragStartPos.current.x;
+      let newY = touch.clientY - dragStartPos.current.y;
+
+      // 边界限制逻辑 (Touch)
+      if (elementRef.current) {
+        const element = elementRef.current;
+        const container = element.offsetParent;
+        if (container) {
+          const containerW = container.clientWidth;
+          const containerH = container.clientHeight;
+          const elementW = element.offsetWidth;
+          const elementH = element.offsetHeight;
+
+          // 考虑缩放后的实际尺寸
+          const scale = photo.scale || 1;
+          const scaledW = elementW * scale;
+          const scaledH = elementH * scale;
+          const widthDiff = (scaledW - elementW) / 2;
+          const heightDiff = (scaledH - elementH) / 2;
+
+          newX = Math.max(widthDiff + 10, Math.min(containerW - elementW - widthDiff - 10, newX));
+          newY = Math.max(heightDiff + 10, Math.min(containerH - elementH - heightDiff - 10, newY));
+        }
+      }
+
       onUpdate(photo.id, { x: newX, y: newY });
     }
   };

@@ -14,6 +14,7 @@ import { ForceLogoutHandler } from '../features/auth/ForceLogoutHandler';
 import { BackgroundLayer } from './BackgroundLayer';
 import { FloatingActionMenu } from './FloatingActionMenu';
 import PhotoWall from '../features/photo-wall/PhotoWall';
+import { UserInspectModal } from '../features/admin/UserInspectModal';
 import { isAdmin as checkIsAdmin } from '../../utils/permissions';
 import { useSkySystem } from '../../hooks/app/useSkySystem';
 import { useEffectController } from '../../hooks/app/useEffectController';
@@ -38,6 +39,9 @@ export const AppShell = ({
     const [showTestPanel, setShowTestPanel] = useState(false);
     const [currentView, setCurrentView] = useState('main'); // 'main' or 'photo-wall'
     const [activeTab, setActiveTab] = useState('chat'); // 'chat' or 'wish' - for mobile view
+    const [inspectedUser, setInspectedUser] = useState(null);
+    const [allPhotos, setAllPhotos] = useState([]);
+    const [focusPhotoId, setFocusPhotoId] = useState(null);
 
     const {
         localTime,
@@ -98,6 +102,35 @@ export const AppShell = ({
         return success;
     }, [sendWish, username, userColor, timezone, triggerWishEffect]);
 
+    const handleInspectUser = useCallback((userIdentifier) => {
+        if (!isAdmin) return;
+
+        let targetUser = null;
+        if (typeof userIdentifier === 'object') {
+            targetUser = userIdentifier;
+        } else {
+            // Find by UUID or Username
+            targetUser = userList.find(u => u.uuid === userIdentifier || u.username === userIdentifier);
+        }
+
+        if (targetUser) {
+            setInspectedUser(targetUser);
+        }
+    }, [isAdmin, userList]);
+
+    const handleInspectPhoto = useCallback((photo) => {
+        // If we're not on photo wall, switch to it
+        if (currentView !== 'photo-wall') {
+            setCurrentView('photo-wall');
+        }
+
+        // Signal PhotoWall to open this specific photo
+        setFocusPhotoId(photo.id);
+
+        // Close inspector to show the photo
+        setInspectedUser(null);
+    }, [currentView]);
+
     return (
         <div className="min-h-screen relative overflow-hidden flex flex-col">
             <ForceLogoutHandler onLogout={handleLogout} />
@@ -131,6 +164,18 @@ export const AppShell = ({
                     userList={userList}
                     adminActions={adminActions}
                     onClose={() => setShowAdminPanel(false)}
+                    onInspectUser={handleInspectUser}
+                />
+            )}
+
+            {inspectedUser && (
+                <UserInspectModal
+                    user={inspectedUser}
+                    allPhotos={allPhotos}
+                    allMessages={messages}
+                    adminActions={adminActions}
+                    onClose={() => setInspectedUser(null)}
+                    onViewPhoto={handleInspectPhoto}
                 />
             )}
 
@@ -167,7 +212,12 @@ export const AppShell = ({
                 />
 
                 <div className={currentView === 'photo-wall' ? 'flex-1' : 'hidden'}>
-                    <PhotoWall />
+                    <PhotoWall
+                        onInspectUser={handleInspectUser}
+                        onPhotosSync={setAllPhotos}
+                        focusPhotoId={focusPhotoId}
+                        onFocusPhotoComplete={() => setFocusPhotoId(null)}
+                    />
                 </div>
 
                 <div className={currentView === 'main' ? 'flex-1 flex flex-col relative' : 'hidden'}>
@@ -217,6 +267,7 @@ export const AppShell = ({
                                     userRole={role}
                                     adminActions={adminActions}
                                     userRolesMap={userRolesMap}
+                                    onInspectUser={handleInspectUser}
                                 />
                                 <WishWall
                                     wishes={wishes}
@@ -238,6 +289,7 @@ export const AppShell = ({
                                         userRole={role}
                                         adminActions={adminActions}
                                         userRolesMap={userRolesMap}
+                                        onInspectUser={handleInspectUser}
                                     />
                                 ) : (
                                     <WishWall

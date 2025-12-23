@@ -11,6 +11,7 @@ export const useAuth = () => {
   const [userColor, setUserColor] = useState('#FF6B6B');
   const [role, setRole] = useState(ROLES.USER);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userUuid, setUserUuid] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [profanityList, setProfanityList] = useState([]);
   const [userList, setUserList] = useState([]);
@@ -56,6 +57,7 @@ export const useAuth = () => {
   // 辅助函数：保存认证信息
   const saveAuthData = useCallback((data) => {
     const authData = {
+      uuid: data.uuid,
       username: data.username,
       email: data.email,
       token: data.token, // Store JWT token instead of password
@@ -95,6 +97,7 @@ export const useAuth = () => {
       }
 
       setRole(data.role || ROLES.USER);
+      setUserUuid(data.uuid || '');
       setUsername(data.username || '');
       setEmail(data.email || '');
       setErrorMessage('');
@@ -230,6 +233,7 @@ export const useAuth = () => {
       if (data.email) setEmail(data.email);
       if (data.userColor) setUserColor(data.userColor);
       if (data.role) setRole(data.role);
+      if (data.uuid) setUserUuid(data.uuid);
 
       if (data.token) {
         // Attempt login via token - guard against double-firing
@@ -271,6 +275,7 @@ export const useAuth = () => {
     setIsLoggedIn(false);
     setRole(ROLES.USER);
     setUsername('');
+    setUserUuid('');
     setPassword('');
     passwordRef.current = '';
     hasAttemptedTokenLogin.current = false;
@@ -296,7 +301,12 @@ export const useAuth = () => {
     updateSetting: (key, value) => {
       console.log('⚙️ 更新服务器设置:', { key, value });
       socketEventManager.emit('admin_update_setting', { key, value });
-    }
+    },
+    // 新增：删除/隐藏内容
+    deletePhoto: (id, url, reason) => socketEventManager.emit('delete_photo', { id, url, reason }),
+    violatePhoto: (id, isViolated, reason) => socketEventManager.emit('violate_photo', { id, isViolated, reason }),
+    deleteComment: (photoId, commentId) => socketEventManager.emit('delete_photo_comment', { photoId, commentId }),
+    deleteMessage: (id) => socketEventManager.emit('admin_delete_message', { id }),
   };
 
   return {
@@ -305,6 +315,7 @@ export const useAuth = () => {
     email, setEmail,
     userColor, setUserColor,
     role,
+    userUuid,
     isLoggedIn,
     errorMessage,
     profanityList,
