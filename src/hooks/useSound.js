@@ -25,10 +25,10 @@ export const useSound = () => {
     // 烟花音效：轮播播放 fireworks-1~4
     const playFireworks = useCallback((options) => soundManager.playFireworks(options), []);
 
-    const playNice = useCallback(() => play('NICE'), [play]);
-    const playHeartbeat = useCallback(() => play('HEARTBEAT'), [play]);
-    const playCountdown = useCallback(() => play('COUNTDOWN'), [play]);
-    const playCamera = useCallback(() => play('CAMERA_SHUTTER'), [play]);
+    const playNice = useCallback((options) => play('NICE', options), [play]);
+    const playHeartbeat = useCallback((options) => play('HEARTBEAT', options), [play]);
+    const playCountdown = useCallback((options) => play('COUNTDOWN', options), [play]);
+    const playCamera = useCallback((options) => play('CAMERA_SHUTTER', options), [play]);
 
     return {
         play,

@@ -93,6 +93,7 @@ export const STORAGE_KEYS = {
   MESSAGE_PREFIX: 'msg:',
   WISH_PREFIX: 'wish:',
   USER_PREFIX: 'user:',
+  TEST_MODE: 'ny_test_mode_settings',
 };
 
 // ==================== Limits & Timing ====================

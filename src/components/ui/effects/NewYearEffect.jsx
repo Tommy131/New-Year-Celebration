@@ -29,15 +29,13 @@ export const NewYearEffect = ({ onComplete }) => {
 
     useEffect(() => {
         // Stage 1: Text animations
-        const timer1 = setTimeout(() => {
-            setShowMainText(true);
-            playNewYear(); // 播放盛大的跨年音效
-        }, 500);
+        setShowMainText(true);
+        playNewYear(); // 播放盛大的跨年音效
 
         const timer3 = setTimeout(() => {
             setShowFireworks(true);
             playFireworks({ volume: 0.8 }); // 播放烟花音效
-        }, 1000);
+        }, 500);
 
         const timer2 = setTimeout(() => setShowSubText(true), 1500);
 
@@ -97,7 +95,6 @@ export const NewYearEffect = ({ onComplete }) => {
         }, 30000);
 
         return () => {
-            clearTimeout(timer1);
             clearTimeout(timer2);
             clearTimeout(timer3);
             clearTimeout(timer4);

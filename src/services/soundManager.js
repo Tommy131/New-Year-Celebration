@@ -28,6 +28,9 @@ class SoundManager {
         this.sounds = new Map();
         this.volume = 0.5;
         this.isMuted = false;
+        this.isUnlocked = false;
+        this.lastFailedNewYear = false;
+        this.isAudioBlocked = false; // 通用的音频拦截标志位
 
         // 烟花音效轮播索引
         this.fireworksIndex = 0;
@@ -71,6 +74,42 @@ class SoundManager {
         this.play = this.play.bind(this);
         this.playFireworks = this.playFireworks.bind(this);
         this.playNewYear = this.playNewYear.bind(this);
+        this.unlockAudio = this.unlockAudio.bind(this);
+
+        // 注册全局交互监听器以解锁浏览器自动播放限制
+        if (typeof document !== 'undefined') {
+            const unlock = () => {
+                this.unlockAudio();
+                document.removeEventListener('click', unlock);
+                document.removeEventListener('touchstart', unlock);
+            };
+            document.addEventListener('click', unlock);
+            document.addEventListener('touchstart', unlock);
+        }
+    }
+
+    /**
+     * 手动触发一个空音效来“欺骗”浏览器授权自动播放
+     */
+    unlockAudio() {
+        if (this.isUnlocked) return;
+        console.log('[SoundManager] 检测到用户交互，正在尝试解锁全局音频...');
+
+        const silentAudio = new Audio();
+        silentAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
+        silentAudio.play().then(() => {
+            console.log('[SoundManager] 全局音频已成功解锁 ✅');
+            this.isUnlocked = true;
+            this.isAudioBlocked = false; // 解锁后清除拦截标志
+            // 解锁后，如果之前有因为拦截而失败的新年音效，可以尝试在这里补发一次
+            if (this.lastFailedNewYear) {
+                console.log('[SoundManager] 正在补发之前失败的新年音效...');
+                this.playNewYear();
+                this.lastFailedNewYear = false;
+            }
+        }).catch(e => {
+            console.warn('[SoundManager] 全局音频解锁失败:', e.message);
+        });
     }
 
     /**
@@ -89,8 +128,12 @@ class SoundManager {
             audio.loop = options.loop || false;
 
             audio.play().catch(err => {
-                // 捕获浏览器自动播放限制导致的错误
-                console.warn(`[SoundManager] 播放失败 (${soundType}):`, err.message);
+                if (err.name === 'NotAllowedError') {
+                    this.isAudioBlocked = true; // 触发拦截警告
+                    console.warn(`[SoundManager] 浏览器拦截了自动播放 (${soundType})，等待用户交互解锁。`);
+                } else {
+                    console.warn(`[SoundManager] 播放失败 (${soundType}):`, err.message);
+                }
             });
 
             return audio;
@@ -142,7 +185,12 @@ class SoundManager {
             mainAudio.loop = false;
 
             mainAudio.play().catch(err => {
-                console.warn(`[SoundManager] 新年主音效播放失败:`, err.message);
+                if (err.name === 'NotAllowedError') {
+                    this.lastFailedNewYear = true; // 记录失败，等待解锁后重试
+                    console.warn(`[SoundManager] 新年音效被拦截，已加入补发对列。`);
+                } else {
+                    console.warn(`[SoundManager] 新年主音效播放失败:`, err.message);
+                }
             });
 
             return mainAudio;

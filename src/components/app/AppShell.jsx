@@ -15,6 +15,7 @@ import { PhotoMemories } from '../ui/effects/PhotoMemories';
 import { ForceLogoutHandler } from '../features/auth/ForceLogoutHandler';
 import { BackgroundLayer } from './BackgroundLayer';
 import { FloatingActionMenu } from './FloatingActionMenu';
+import { AudioUnlockPrompt } from '../ui/common/AudioUnlockPrompt';
 import PhotoWall from '../features/photo-wall/PhotoWall';
 import { UserInspectModal } from '../features/admin/UserInspectModal';
 import { isAdmin as checkIsAdmin } from '../../utils/permissions';
@@ -25,6 +26,7 @@ import { useTime } from '../../hooks/useTime';
 import { useMessages } from '../../hooks/useMessages';
 import { useWishes } from '../../hooks/useWishes';
 import { useOnlineCount } from '../../hooks/useOnlineCount';
+import { soundManager } from '../../services/soundManager';
 
 export const AppShell = ({
     username,
@@ -61,6 +63,8 @@ export const AppShell = ({
         triggerFireworks,
         triggerNewYearEffect,
         triggerCountdown,
+        resetToRealTime,
+        testMode,
     } = useTime();
 
     const [hasCelebratedEnded, setHasCelebratedEnded] = useState(false);
@@ -181,7 +185,9 @@ export const AppShell = ({
                     onTriggerFireworks={triggerFireworks}
                     onTriggerNewYear={triggerNewYearEffect}
                     onTriggerCountdown={triggerCountdown}
+                    onReset={resetToRealTime}
                     currentPreset={currentPreset}
+                    testMode={testMode}
                     isOpen={showTestPanel}
                     onClose={() => setShowTestPanel(false)}
                 />
@@ -212,11 +218,16 @@ export const AppShell = ({
 
             {/* Effects */}
             {showNewYearEffect && (
-                <NewYearEffect onComplete={() => {
-                    setShowNewYearEffect(false);
-                    setHasCelebratedEnded(true);
-                }} />
+                <NewYearEffect
+                    onComplete={() => {
+                        setShowNewYearEffect(false);
+                        setHasCelebratedEnded(true);
+                    }}
+                />
             )}
+
+            {/* Audio Unlock Prompt - 自动探测是否被静音并显示提升 */}
+            <AudioUnlockPrompt />
 
             {keywordEffect && (
                 <KeywordEffect

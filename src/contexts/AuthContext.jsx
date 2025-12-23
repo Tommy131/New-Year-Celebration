@@ -6,7 +6,7 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
     const auth = useAuthHook();
     return (
-        <AuthContext.Provider value={auth}>
+        <AuthContext.Provider value={auth || {}}>
             {children}
         </AuthContext.Provider>
     );

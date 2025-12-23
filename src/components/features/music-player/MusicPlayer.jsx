@@ -7,6 +7,7 @@ import VolumeControl from './components/VolumeControl';
 import PlaylistContent from './components/PlaylistContent';
 import StatusTooltip from './components/StatusTooltip';
 import { musicPlayerController } from '../../../services/musicPlayerController';
+import { soundManager } from '../../../services/soundManager';
 
 import celebrationBgMusic from '../../../assets/sounds/celebration.mp3';
 
@@ -40,7 +41,7 @@ const MusicPlayer = () => {
                 setCurrentTrack(0);
                 setTimeout(() => {
                     if (audioRef.current) {
-                        audioRef.current.play().catch(err => console.error("播放失败:", err));
+                        audioRef.current.play().catch(err => {/* console.error("播放失败:", err) */ });
                     }
                 }, 100);
             },
@@ -51,7 +52,12 @@ const MusicPlayer = () => {
             },
             play: () => {
                 if (audioRef.current && !isPlaying) {
-                    audioRef.current.play().catch(err => console.error("播放失败:", err));
+                    audioRef.current.play().catch(err => {
+                        if (err.name === 'NotAllowedError') {
+                            soundManager.isAudioBlocked = true;
+                        }
+                        console.error("播放失败:", err);
+                    });
                 }
             }
         });

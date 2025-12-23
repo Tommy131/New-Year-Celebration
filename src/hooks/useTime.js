@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { getBeijingTime } from '../utils/time';
 import { useSound } from './useSound';
 import { musicPlayerController } from '../services/musicPlayerController';
+import { STORAGE_KEYS } from '../utils/constants';
 
 export const useTime = () => {
   const [localTime, setLocalTime] = useState(new Date());
@@ -13,14 +14,30 @@ export const useTime = () => {
   const [showNewYearEffect, setShowNewYearEffect] = useState(false);
   const [isManualFireworks, setIsManualFireworks] = useState(false);
 
-  // 测试模式相关状态
-  const [testMode, setTestMode] = useState(false);
-  const [testTime, setTestTime] = useState({ hour: 10, minute: 0, month: 11, date: 31 });
+  // 测试模式相关状态 - 增加持久化读取
+  const [testMode, setTestMode] = useState(() => {
+    const stored = localStorage.getItem(STORAGE_KEYS.TEST_MODE);
+    return stored ? JSON.parse(stored).testMode : false;
+  });
+
+  const [testTime, setTestTime] = useState(() => {
+    const stored = localStorage.getItem(STORAGE_KEYS.TEST_MODE);
+    return stored ? JSON.parse(stored).testTime : { hour: 10, minute: 0, month: 11, date: 31, second: 0 };
+  });
+
   const [currentPreset, setCurrentPreset] = useState('morning');
   const testStartTime = useRef(null); // 记录测试开始的时间戳
-  const prevCountdownRef = useRef(null); // 追踪上一次的倒计时值，避免重复设置相同值
-  const countdownAudioRef = useRef(null);
 
+  // 核心：在初次挂载时将 ref 从存储中恢复（因为 useRef 初始值不能是函数）
+  useEffect(() => {
+    const stored = localStorage.getItem(STORAGE_KEYS.TEST_MODE);
+    if (stored) {
+      testStartTime.current = JSON.parse(stored).testStartTime;
+    }
+  }, []);
+  const prevCountdownRef = useRef(null); // 追踪上一次的倒计时值，避免重复设置相同值
+  const hasPlayedCountdownRef = useRef(false); // 追踪当前周期内是否已播放人声倒数
+  const hasShownEffectRef = useRef(false); // 追踪特效是否已展示，防止无限循环
   const { playHeartbeat, playCountdown, soundManager } = useSound();
 
 
@@ -31,9 +48,14 @@ export const useTime = () => {
       let activeDate = now;
 
       if (testMode) {
-        // 🔧 修复: 使用时间戳差值来计算经过的秒数
         if (!testStartTime.current) {
           testStartTime.current = now.getTime();
+          // 如果没有记录开始时间，同步到缓存
+          localStorage.setItem(STORAGE_KEYS.TEST_MODE, JSON.stringify({
+            testMode: true,
+            testTime,
+            testStartTime: testStartTime.current
+          }));
         }
 
         // 计算从测试开始到现在经过的秒数
@@ -48,7 +70,7 @@ export const useTime = () => {
         activeDate.setSeconds(0);
 
         // 添加经过的秒数（Date对象会自动处理进位）
-        activeDate.setSeconds(activeDate.getSeconds() + elapsedSeconds);
+        activeDate.setSeconds((testTime.second || 0) + elapsedSeconds);
       } else {
         // 非测试模式时重置开始时间
         testStartTime.current = null;
@@ -61,62 +83,75 @@ export const useTime = () => {
         setBeijingTime(bjTime);
       }
 
-      // 🎯 根据用户选择的显示时区来触发新年特效
-      // 如果用户选择本地时间，则使用本地时间触发
-      // 如果用户选择北京时间，则使用北京时间触发
+      // 🎯 根据用户选择的显示时区来计算倒计时
       const effectTime = displayTimezone === 'local' ? activeDate : bjTime;
 
-      const effectMonth = effectTime.getMonth(); // 0-11
-      const effectDate = effectTime.getDate();
-      const effectHour = effectTime.getHours();
-      const effectMinute = effectTime.getMinutes();
-      const effectSecond = effectTime.getSeconds();
+      // 计算距离下一个 1月1日 00:00:00 的精确秒数
+      const currentYear = effectTime.getFullYear();
+      const currentMonth = effectTime.getMonth();
+      const currentDate = effectTime.getDate();
 
-      // 新年逻辑 (12月31日 23:59 开始倒计时)
-      const isNewYearEve = effectMonth === 11 && effectDate === 31;
-      const isNewYearDay = effectMonth === 0 && effectDate === 1;
+      // 目标时间：当前年份的跨年夜（12月31日 23:59:59.999 之后的一刻）
+      // 或者如果是1月1日凌晨，则目标是“刚刚过去”的那个0点
+      let targetJan1;
+      if (currentMonth === 0 && currentDate === 1) {
+        targetJan1 = new Date(currentYear, 0, 1, 0, 0, 0);
+      } else {
+        targetJan1 = new Date(currentYear + 1, 0, 1, 0, 0, 0);
+      }
 
-      // 倒计时显示时段：
-      // 1. 12月31日 23:59:00 - 23:59:59 显示倒计时 (60, 59, 58, ..., 1)
-      // 2. 1月1日 00:00:00 - 00:00:59 显示 countdown=0 ("新年快乐")
-      const isCountingDown = isNewYearEve && effectHour === 23 && effectMinute === 59;
-      const isNewYearMoment = isNewYearDay && effectHour === 0 && effectMinute === 0;
+      // 计算差值（秒）
+      const diffMs = targetJan1.getTime() - effectTime.getTime();
+      const totalRemainingSeconds = Math.ceil(diffMs / 1000);
+
+      // --- 倒计时显示逻辑 ---
+      // 仅在跨年前 60 秒内显示大倒计时
+      const isCountingDown = totalRemainingSeconds > 0 && totalRemainingSeconds <= 60;
+      // 跨年后 60 秒内显示“新年快乐” (countdown = 0)
+      const isJustAfterNewYear = totalRemainingSeconds <= 0 && totalRemainingSeconds > -60;
 
       if (isCountingDown) {
-        // 计算倒计时：60秒 - 当前秒数 = 剩余秒数
-        const remainingSeconds = 60 - effectSecond;
+        hasShownEffectRef.current = false; // 还在倒计时中，重置触发标记，准备迎接零点
 
-        // 🔧 只有当秒数真实变化时才更新 state，防止 100ms 频率下的重复触发
-        if (remainingSeconds !== prevCountdownRef.current) {
-          prevCountdownRef.current = remainingSeconds;
-          setCountdown(remainingSeconds);
-          setCountdownTimestamp(Date.now()); // 强制更新时间戳，驱动动画
+        if (totalRemainingSeconds !== prevCountdownRef.current) {
+          prevCountdownRef.current = totalRemainingSeconds;
+          setCountdown(totalRemainingSeconds);
+          setCountdownTimestamp(Date.now());
 
-          // --- 倒计时音效逻辑 ---
-          // 🔧 提前1秒播放倒计时音效（补偿音频播放延迟）
-          if (remainingSeconds === 11) {
+          // --- 倒计时音效追赶逻辑 ---
+          // 只要在 10 秒内，且还没播放过人声，就触发播放
+          if (totalRemainingSeconds <= 10 && totalRemainingSeconds > 0 && !hasPlayedCountdownRef.current) {
+            const audio = playCountdown();
+            if (audio) {
+              // 关键：根据当前秒数 seek 到对应位置 (假设音频是标准的从 10 开始倒数)
+              const jumpTo = 10 - totalRemainingSeconds;
+              if (jumpTo > 0.1) {
+                audio.currentTime = jumpTo;
+              }
+            }
+            hasPlayedCountdownRef.current = true;
+          } else if (totalRemainingSeconds === 11 && !hasPlayedCountdownRef.current) {
+            // 在 11 秒时预热触发
             playCountdown();
+            hasPlayedCountdownRef.current = true;
           }
 
-          // 🔧 最后10秒同时播放心跳音效
-          if (remainingSeconds <= 10 && remainingSeconds > 0) {
-            // 越接近音量越大
-            const volumeMultiplier = 1 - (remainingSeconds / 10);
+          if (totalRemainingSeconds <= 10) {
+            const volumeMultiplier = 1 - (totalRemainingSeconds / 10);
             playHeartbeat({ volume: 0.3 + volumeMultiplier * 0.5 });
-          } else if (remainingSeconds > 10 && remainingSeconds <= 60) {
-            // 10秒以上继续播放心跳，但音量较低
-            playHeartbeat({ volume: 0.5 + (1 - remainingSeconds/60) * 0.5 });
+          } else {
+            playHeartbeat({ volume: 0.5 + (1 - totalRemainingSeconds/60) * 0.5 });
           }
         }
-      } else if (isNewYearMoment) {
-        // 新年第一分钟，保持显示 countdown = 0 ("新年快乐")
+      } else if (isJustAfterNewYear) {
+        hasPlayedCountdownRef.current = false; // 重置标识以便下次测试使用
         if (prevCountdownRef.current !== 0) {
           prevCountdownRef.current = 0;
           setCountdown(0);
           setCountdownTimestamp(Date.now());
         }
       } else {
-        // 不在倒计时时段，重置
+        hasPlayedCountdownRef.current = false;
         if (prevCountdownRef.current !== null) {
           prevCountdownRef.current = null;
           setCountdown(null);
@@ -124,21 +159,22 @@ export const useTime = () => {
         }
       }
 
-      // 烟花触发: 1月1日 00:00 ~ 01:00 (持续1小时)
-      const isCelebrating = isNewYearDay && effectHour === 0;
-
+      // --- 特效与音乐触发逻辑 ---
+      // 只要在跨年后 1 小时内进入页面，都应该有烟花（showFireworks）
+      const isCelebrating = totalRemainingSeconds <= 0 && totalRemainingSeconds > -3600;
       if (isCelebrating) {
         if (!showFireworks) setShowFireworks(true);
-        // 新年特效延迟3秒触发（等倒计时0秒动画播放完）
-        if (effectMinute === 0 && effectSecond >= 3 && effectSecond < 5 && !showNewYearEffect) {
+
+        // 新年大特效：跨年后 5 分钟内进入且还未显示过，则自动触发
+        // 增加 !hasShownEffectRef.current 判定，防止关闭后由于 setInterval 再次触发
+        if (totalRemainingSeconds <= 0 && totalRemainingSeconds > -300 && !showNewYearEffect && !hasShownEffectRef.current) {
           setShowNewYearEffect(true);
-          // 🎵 播放新年庆祝背景音乐（通过 MusicPlayer）
+          hasShownEffectRef.current = true; // 标记为已展示
           musicPlayerController.playNewYearMusic();
         }
       } else if (!isManualFireworks && showFireworks) {
-        // 只有非测试模式下，且不在庆祝时间内，自动关闭非手动触发的烟花
-        // 并排除掉手动激发的干扰
         setShowFireworks(false);
+        hasShownEffectRef.current = false; // 庆祝时段结束，重置标记
       }
     }, 100);
 
@@ -146,9 +182,18 @@ export const useTime = () => {
   }, [testMode, testTime, showFireworks, showNewYearEffect, isManualFireworks, displayTimezone]);
 
   // 设置测试时间
-  const setTestTimePreset = (hour, minute, month = 11, date = 31) => {
+  const setTestTimePreset = (hour, minute, month = 11, date = 31, second = 0) => {
+    const startTime = new Date().getTime();
     setTestMode(true);
-    setTestTime({ hour, minute, month, date });
+    testStartTime.current = startTime;
+    setTestTime({ hour, minute, month, date, second });
+
+    // 持久化到 localStorage
+    localStorage.setItem(STORAGE_KEYS.TEST_MODE, JSON.stringify({
+      testMode: true,
+      testTime: { hour, minute, month, date, second },
+      testStartTime: startTime
+    }));
 
     // 手动同步一下以立即更新预览
     const now = new Date();
@@ -157,6 +202,7 @@ export const useTime = () => {
     testDate.setDate(date);
     testDate.setHours(hour);
     testDate.setMinutes(minute);
+    testDate.setSeconds(second);
 
     setLocalTime(testDate);
     setBeijingTime(getBeijingTime(testDate));
@@ -201,14 +247,28 @@ export const useTime = () => {
     setShowNewYearEffect(true);
   };
 
-  // 手动触发倒计时 (模拟进入新年倒计时)
-  const triggerCountdown = () => {
-    setTestTimePreset(23, 59, 11, 31); // 设置为12月31日 23:59
+  // 手动触发倒计时 (模拟进入跨年冲刺)
+  // 默认设置为 15 秒，方便测试完整闭环 (倒计时->新年瞬间->特效)
+  const triggerCountdown = (secondsBefore = 15) => {
+    // 目标是 23:59:60 (即 00:00:00)
+    // 我们倒推回 secondsBefore 秒
+    const targetDate = new Date(2025, 11, 31, 23, 59, 60); // 这是一个技巧，Date会自动处理
+    targetDate.setSeconds(targetDate.getSeconds() - secondsBefore);
+
+    setTestTimePreset(
+      targetDate.getHours(),
+      targetDate.getMinutes(),
+      targetDate.getMonth(),
+      targetDate.getDate(),
+      targetDate.getSeconds()
+    );
   };
 
   // 重置为实际时间
   const resetToRealTime = () => {
     setTestMode(false);
+    testStartTime.current = null;
+    localStorage.removeItem(STORAGE_KEYS.TEST_MODE);
   };
 
   return {
