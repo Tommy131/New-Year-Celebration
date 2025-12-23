@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
-import { socket } from '../services/socket';
+import { socket, manualConnect, manualDisconnect } from '../services/socket';
 import { SOCKET_EVENTS, ROLES, ROLE_LABELS } from '../utils/constants';
 
 export const useAuth = () => {
@@ -35,11 +35,11 @@ export const useAuth = () => {
   }, []);
 
   // 辅助函数：保存认证信息
-  const saveAuthData = useCallback((data, currentPassword) => {
+  const saveAuthData = useCallback((data) => {
     const authData = {
       username: data.username,
       email: data.email,
-      password: currentPassword,
+      token: data.token, // Store JWT token instead of password
       userColor,
       role: data.role
     };
@@ -65,7 +65,7 @@ export const useAuth = () => {
   }, []);
 
   // 认证事件处理器
-  const authEventHandlers = {
+  const authEventHandlers = useMemo(() => ({
     [SOCKET_EVENTS.LOGIN_SUCCESS]: (data) => {
       setIsLoggedIn(true);
       setRole(data.role || ROLES.USER);
@@ -73,7 +73,7 @@ export const useAuth = () => {
       setEmail(data.email || '');
       setErrorMessage('');
 
-      saveAuthData(data, passwordRef.current);
+      saveAuthData(data);
       socketEventManager.emit('request_user_roles');
     },
 
@@ -85,9 +85,16 @@ export const useAuth = () => {
 
       setErrorMessage(err.message || '操作失败');
 
-      if (err.message?.includes('账号或密码错误')) {
+      if (err.code === 'INVALID_CREDENTIALS') {
         localStorage.removeItem('userAuth');
       }
+    },
+
+    [SOCKET_EVENTS.TOKEN_EXPIRED]: () => {
+      console.warn('🔑 Token 已过期或无效');
+      localStorage.removeItem('userAuth');
+      setIsLoggedIn(false);
+      setRole(ROLES.USER);
     },
 
     [SOCKET_EVENTS.ERROR]: (err) => {
@@ -137,36 +144,22 @@ export const useAuth = () => {
 
     [SOCKET_EVENTS.USER_ROLE_CHANGED]: (data) => {
       console.log('🌐 收到权限变更广播:', data);
-
       const { userUuid, newRole } = data;
-
-      if (!userUuid) {
-        console.warn('⚠️ 权限变更事件缺少 userUuid');
-        return;
-      }
-
+      if (!userUuid) return;
       updateRoleMap(userUuid, newRole);
-
       setUserList(prev => prev.map(user =>
         user.uuid === userUuid ? { ...user, role: newRole } : user
       ));
-
-      console.log(`✅ 用户权限已更新: ${data.username} -> ${newRole}`);
     },
 
     [SOCKET_EVENTS.USER_ROLES_LIST]: (data) => {
-      console.log('📋 收到完整权限列表:', data);
-
       if (data.roles && typeof data.roles === 'object') {
         setUserRolesMap(data.roles);
       }
     },
 
     [SOCKET_EVENTS.ADMIN_USER_LIST]: (list) => {
-      console.log('👥 收到用户列表更新:', list);
-
       setUserList(list);
-
       setUserRolesMap(prev => {
         const newRolesMap = {};
         list.forEach(user => {
@@ -188,16 +181,14 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.USER_ONLINE]: (data) => {
-      console.log('👤 用户上线:', data);
-
       if (data.userUuid && data.role) {
         updateRoleMap(data.userUuid, data.role, { username: data.username });
       }
     }
-  };
+  }), [saveAuthData, showNotification, updateRoleMap]);
 
   // 注册事件监听（依赖userColor因为saveAuthData依赖它）
-  useSocketEvent(authEventHandlers, [userColor, saveAuthData, showNotification, updateRoleMap], 'auth');
+  useSocketEvent(authEventHandlers, [authEventHandlers], 'auth');
 
   // 初始化：从本地存储恢复登录状态
   useEffect(() => {
@@ -211,14 +202,10 @@ export const useAuth = () => {
       if (data.email) setEmail(data.email);
       if (data.userColor) setUserColor(data.userColor);
       if (data.role) setRole(data.role);
-      if (data.password) {
-        setPassword(data.password);
-        passwordRef.current = data.password;
-      }
 
-      if ((data.username || data.email) && data.password) {
-        const identifier = data.username || data.email;
-        socketEventManager.emit(SOCKET_EVENTS.LOGIN, { identifier, password: data.password });
+      if (data.token) {
+        // Attempt login via token
+        socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token });
       }
     } catch (e) {
       localStorage.removeItem('userAuth');
@@ -254,9 +241,9 @@ export const useAuth = () => {
     setUserRolesMap({});
     localStorage.removeItem('userAuth');
 
-    // 重新连接socket
-    socketEventManager.emit('disconnect');
-    setTimeout(() => socketEventManager.emit('connect'), 100);
+    // 重新连接socket以清除旧会话状态
+    manualDisconnect();
+    setTimeout(() => manualConnect(), 100);
   }, []);
 
   // 管理员操作

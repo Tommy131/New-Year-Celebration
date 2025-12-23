@@ -1,6 +1,9 @@
 import { database } from '../database.js';
-import { loginRateLimiter } from '../utils/rateLimiter.js';
+import { loginRateLimiter, registerRateLimiter } from '../utils/rateLimiter.js';
 import { logger } from '../utils/logger.js';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'new-year-secret-key-2025';
 
 /**
  * Authentication Service
@@ -62,22 +65,37 @@ export const authService = {
         // 5. Update Database
         database.updateUserLogin(user.uuid, ip);
 
-        return user;
+        // 6. Generate JWT
+        const token = jwt.sign(
+            { uuid: user.uuid, username: user.username, role: user.role },
+            JWT_SECRET,
+            { expiresIn: '7d' }
+        );
+
+        return { ...user, token };
     },
 
     register: (username, email, password, ip) => {
-        // 0. Security Check: Block IP if too many accounts are already banned
+        // 1. Check Rate Limiter for registration
+        if (registerRateLimiter.isBlocked(ip)) {
+            const minutes = registerRateLimiter.getRemainingTime(ip);
+            logger.warn(`Registration blocked (Rate Limit - IP): ${ip}`, 'SECURITY');
+            throw { message: `注册频率过快，请${minutes}分钟后再试`, code: 'RATE_LIMIT' };
+        }
+
+        // 2. Security Check: Block IP if too many accounts are already banned
         const maxBannedPerIp = parseInt(database.getSetting('max_banned_accounts_per_ip', '3'));
         const currentlyBannedCount = database.countBannedUsersByIp(ip);
 
         if (currentlyBannedCount >= maxBannedPerIp) {
+            registerRateLimiter.addAttempt(ip);
             throw {
                 message: '您的 IP 关联了过多封禁账号，禁止注册新账号',
                 code: 'IP_BANNED_LIMIT'
             };
         }
 
-        // Basic validation
+        // 3. Basic validation
         if (!username || !email || !password) {
             throw { message: '请完整填写注册信息', code: 'MISSING_FIELDS' };
         }

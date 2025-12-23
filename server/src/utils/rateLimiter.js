@@ -67,3 +67,4 @@ class RateLimiter {
 // Create singleton instances for different purposes
 export const loginRateLimiter = new RateLimiter({ maxAttempts: 5, resetTime: 15 * 60 * 1000 });
 export const registerRateLimiter = new RateLimiter({ maxAttempts: 3, resetTime: 60 * 60 * 1000 }); // More strict for registration
+export const chatRateLimiter = new RateLimiter({ maxAttempts: 10, resetTime: 30 * 1000 }); // 10 messages per 30 seconds

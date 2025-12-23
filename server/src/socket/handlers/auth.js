@@ -5,6 +5,9 @@ import { logger } from '../../utils/logger.js';
 import { profanityFilter } from '../../profanity.js';
 import { authService } from '../../services/authService.js';
 import { socketResponse } from '../../utils/responseHelper.js';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'new-year-secret-key-2025';
 
 /**
  * Helper to handle post-authentication logic (session registration and broadcasts)
@@ -27,7 +30,8 @@ function handleAuthSuccess(io, socket, user) {
         uuid: user.uuid,
         username: user.username,
         email: user.email,
-        role: user.role
+        role: user.role,
+        token: user.token // JWT token
     });
 
     // 4. Initial broadcasts for the user
@@ -78,6 +82,26 @@ export default function authHandlers(io, socket) {
         }
     });
 
+    // --- Token Login Handler ---
+    socket.on('login_with_token', ({ token }) => {
+        if (!token) return;
+
+        try {
+            const decoded = jwt.verify(token, JWT_SECRET);
+            const user = database.getUserByUuid(decoded.uuid);
+
+            if (!user) throw new Error('User not found');
+            if (user.is_banned) throw new Error('User is banned');
+
+            // Re-use current token if it's still valid, or we could generate a new one
+            handleAuthSuccess(io, socket, { ...user, token });
+            logger.info(`User logged in via token: ${user.username}`, 'AUTH');
+        } catch (error) {
+            logger.warn(`Token login failed: ${error.message}`, 'AUTH');
+            socket.emit('token_expired');
+        }
+    });
+
     // --- Register Handler ---
     socket.on('register', ({ username, email, password }) => {
         if (profanityFilter.containsProfanity(username)) {
@@ -86,7 +110,13 @@ export default function authHandlers(io, socket) {
 
         try {
             const user = authService.register(username, email, password, clientIP);
-            handleAuthSuccess(io, socket, user);
+            // After register, we might need a token too if handleAuthSuccess expects it
+            const token = jwt.sign(
+                { uuid: user.uuid, username: user.username, role: user.role },
+                JWT_SECRET,
+                { expiresIn: '7d' }
+            );
+            handleAuthSuccess(io, socket, { ...user, token });
             logger.success(`New user registered: ${user.username}`, 'AUTH');
         } catch (error) {
             logger.error(`Registration failed: ${username}`, error, 'AUTH');

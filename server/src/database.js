@@ -92,11 +92,14 @@ addColumn('users', 'mute_expires', 'DATETIME');
 addColumn('users', 'muted_by_uuid', 'TEXT');
 addColumn('users', 'mute_reason', 'TEXT');
 
-// Simple hashing helper
-const salt = 'new-year-celebration-salt';
+// Password hashing using bcrypt
+// We use bcryptjs for better compatibility, but the logic remains the same
+import bcrypt from 'bcryptjs';
+
 const hashPassword = (password) => {
   if (!password) return null;
-  return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  const salt = bcrypt.genSaltSync(12);
+  return bcrypt.hashSync(password, salt);
 };
 
 export const database = {
@@ -128,10 +131,16 @@ export const database = {
     const user = database.findUserByIdentifier(identifier);
     if (!user) return null;
 
-    if (!user.password) return user; // Allow migration if no password set yet
+    // Legacy support for plain text or old hashing can be handled here if needed
+    // For now, we assume everything is hashed with bcrypt or needs migration
+    if (!user.password) return user;
 
-    if (user.password === hashPassword(password)) {
+    try {
+      if (bcrypt.compareSync(password, user.password)) {
         return user;
+      }
+    } catch (e) {
+      console.error('Password verification error:', e);
     }
     return null;
   },

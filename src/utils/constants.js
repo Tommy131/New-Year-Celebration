@@ -20,9 +20,11 @@ export const SOCKET_EVENTS = {
 
   // Authentication
   LOGIN: 'login',
+  LOGIN_WITH_TOKEN: 'login_with_token',
   REGISTER: 'register',
   LOGIN_SUCCESS: 'login_success',
   LOGIN_ERROR: 'login_error',
+  TOKEN_EXPIRED: 'token_expired',
   FORCE_DISCONNECT: 'force_disconnect',
 
   // Messages

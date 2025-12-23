@@ -1,3 +1,12 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+jspm_packages/
+
 # Logs
 logs
 *.log

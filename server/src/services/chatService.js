@@ -1,5 +1,7 @@
 import { database } from '../database.js';
 import { profanityFilter } from '../profanity.js';
+import { chatRateLimiter } from '../utils/rateLimiter.js';
+import { securityUtils } from '../utils/security.js';
 
 /**
  * Chat Service
@@ -10,6 +12,14 @@ export const chatService = {
      * Send a new message
      */
     sendMessage: (userUuid, { text, color, timezone }) => {
+        if (chatRateLimiter.isBlocked(userUuid)) {
+            throw { message: '发言频率过快，休息一下吧', code: 'RATE_LIMIT' };
+        }
+        chatRateLimiter.addAttempt(userUuid);
+
+        const safeText = securityUtils.truncate(text, 500);
+        const safeColor = securityUtils.sanitizeColor(color);
+
         const user = database.getUserByUuid(userUuid);
         if (!user) throw { message: '用户不存在', code: 'USER_NOT_FOUND' };
 
@@ -30,17 +40,25 @@ export const chatService = {
                 };
             } else {
                 database.unmuteUser(user.uuid);
-                return { unmuted: true, ...chatService._processMessage(user, text, color, timezone) };
+                return { unmuted: true, ...chatService._processMessage(user, safeText, safeColor, timezone) };
             }
         }
 
-        return chatService._processMessage(user, text, color, timezone);
+        return chatService._processMessage(user, safeText, safeColor, timezone);
     },
 
     /**
      * Send a new wish
      */
     sendWish: (userUuid, { text, color, timezone }) => {
+        if (chatRateLimiter.isBlocked(userUuid)) {
+            throw { message: '操作频率过快，请稍后再试', code: 'RATE_LIMIT' };
+        }
+        chatRateLimiter.addAttempt(userUuid);
+
+        const safeText = securityUtils.truncate(text, 200);
+        const safeColor = securityUtils.sanitizeColor(color);
+
         const user = database.getUserByUuid(userUuid);
         if (!user) throw { message: '用户不存在', code: 'USER_NOT_FOUND' };
         if (user.is_banned) throw { message: '你已被封禁', code: 'USER_BANNED' };
@@ -49,8 +67,8 @@ export const chatService = {
             throw { message: '仅能许愿一次', code: 'ALREADY_WISHED' };
         }
 
-        const cleanText = profanityFilter.filter(text);
-        const wish = database.createWish(user.uuid, user.username, cleanText, color || '#FFFFFF', timezone || 'UTC');
+        const cleanText = profanityFilter.filter(safeText);
+        const wish = database.createWish(user.uuid, user.username, cleanText, safeColor, timezone || 'UTC');
 
         return {
             id: wish.id,
@@ -104,7 +122,7 @@ export const chatService = {
         }
 
     const cleanText = text; // 已经过滤
-    const msg = database.createMessage(user.uuid, user.username, cleanText, color || '#FFFFFF', timezone || 'UTC');
+    const msg = database.createMessage(user.uuid, user.username, cleanText, color, timezone || 'UTC');
 
     return {
         id: msg.id,

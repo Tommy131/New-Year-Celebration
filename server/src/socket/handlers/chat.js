@@ -7,6 +7,7 @@ import { database } from '../../database.js';
 export default function chatHandlers(io, socket) {
     // 处理获取历史消息请求
     socket.on('get_messages', () => {
+        if (!socket.userData) return;
         try {
             const recentMessages = database.getRecentMessages();
             const formattedMessages = recentMessages.map(m => ({
@@ -24,6 +25,7 @@ export default function chatHandlers(io, socket) {
 
     // 处理获取历史祝福请求
     socket.on('get_wishes', () => {
+        if (!socket.userData) return;
         try {
             const recentWishes = database.getRecentWishes();
             const formattedWishes = recentWishes.map(w => ({
