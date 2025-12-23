@@ -1,24 +1,19 @@
-import { useState, useEffect } from 'react';
-import { socket } from '../services/socket';
+import { useState } from 'react';
+import { useSocketEvent } from './useSocketEvent';
+import { SOCKET_EVENTS } from '../utils/constants';
 
 export const useOnlineCount = () => {
   const [count, setCount] = useState(0);
   const [onlineUsers, setOnlineUsers] = useState([]);
 
-  useEffect(() => {
-    socket.on('online_count', (newCount) => {
-      setCount(newCount);
-    });
+  // 在线用户事件处理器
+  const onlineEventHandlers = {
+    [SOCKET_EVENTS.ONLINE_COUNT]: (newCount) => setCount(newCount),
+    [SOCKET_EVENTS.ONLINE_USERS_LIST]: (users) => setOnlineUsers(users)
+  };
 
-    socket.on('online_users_list', (users) => {
-      setOnlineUsers(users);
-    });
-
-    return () => {
-      socket.off('online_count');
-      socket.off('online_users_list');
-    };
-  }, []);
+  // 注册事件监听
+  useSocketEvent(onlineEventHandlers, [], 'online');
 
   return { count, onlineUsers };
 };

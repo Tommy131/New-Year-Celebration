@@ -1,36 +1,36 @@
-import { useState, useEffect } from 'react';
-import { socket } from '../services/socket';
+import { useState, useCallback, useEffect } from 'react';
+import { useSocketEvent } from './useSocketEvent';
+import { socketEventManager } from '../services/socketEventManager';
+import { SOCKET_EVENTS } from '../utils/constants';
 
 export const useWishes = () => {
   const [wishes, setWishes] = useState([]);
 
-  useEffect(() => {
-    // 监听新祝福
-    socket.on('new_wish', (wish) => {
+  // 祝福事件处理器
+  const wishEventHandlers = {
+    [SOCKET_EVENTS.NEW_WISH]: (wish) => {
       setWishes(prev => [...prev, wish]);
-    });
+    },
 
-    // 监听初始祝福列表
-    socket.on('initial_wishes', (initialWishes) => {
+    'initial_wishes': (initialWishes) => {
       setWishes(initialWishes);
-    });
+    },
 
-    // 监听祝福错误
-    socket.on('wish_error', (error) => {
+    [SOCKET_EVENTS.WISH_ERROR]: (error) => {
       console.error('祝福发送失败:', error.message);
-    });
+    }
+  };
 
-    // 请求初始祝福列表
-    socket.emit('get_wishes');
+  // 注册事件监听
+  useSocketEvent(wishEventHandlers, [], 'wishes');
 
-    return () => {
-      socket.off('new_wish');
-      socket.off('initial_wishes');
-      socket.off('wish_error');
-    };
+  // 请求初始祝福列表
+  useEffect(() => {
+    socketEventManager.emit('get_wishes');
   }, []);
 
-  const sendWish = (wishText, username, userColor, timezone) => {
+  // 发送祝福
+  const sendWish = useCallback((wishText, username, userColor, timezone) => {
     if (!wishText.trim() || !username) {
       return false;
     }
@@ -50,9 +50,9 @@ export const useWishes = () => {
       time: new Date().toISOString(),
     };
 
-    socket.emit('send_wish', wish);
+    socketEventManager.emit(SOCKET_EVENTS.SEND_WISH, wish);
     return true;
-  };
+  }, [wishes]);
 
   return { wishes, sendWish };
 };

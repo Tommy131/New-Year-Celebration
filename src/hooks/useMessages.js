@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
-import { socket } from '../services/socket';
+import { useState, useCallback, useEffect } from 'react';
+import { useSocketEvent } from './useSocketEvent';
+import { socketEventManager } from '../services/socketEventManager';
+import { SOCKET_EVENTS } from '../utils/constants';
 
 export const useMessages = () => {
   const [messages, setMessages] = useState([]);
   const [danmakus, setDanmakus] = useState([]);
 
-  useEffect(() => {
-    // 监听新消息
-    socket.on('new_message', (message) => {
+  // 消息事件处理器
+  const messageEventHandlers = {
+    [SOCKET_EVENTS.NEW_MESSAGE]: (message) => {
       setMessages(prev => [...prev, message]);
 
       // 添加到弹幕
@@ -17,23 +19,23 @@ export const useMessages = () => {
         color: message.color,
         user: message.user
       }]);
-    });
+    },
 
-    // 监听初始消息列表
-    socket.on('initial_messages', (initialMessages) => {
+    'initial_messages': (initialMessages) => {
       setMessages(initialMessages);
-    });
+    }
+  };
 
-    // 请求初始消息列表
-    socket.emit('get_messages');
+  // 注册事件监听
+  useSocketEvent(messageEventHandlers, [], 'messages');
 
-    return () => {
-      socket.off('new_message');
-      socket.off('initial_messages');
-    };
+  // 请求初始消息
+  useEffect(() => {
+    socketEventManager.emit('get_messages');
   }, []);
 
-  const sendMessage = (messageText, username, userColor, timezone) => {
+  // 发送消息
+  const sendMessage = useCallback((messageText, username, userColor, timezone) => {
     if (!messageText.trim() || !username) {
       return false;
     }
@@ -46,9 +48,9 @@ export const useMessages = () => {
       time: new Date().toISOString(),
     };
 
-    socket.emit('send_message', message);
+    socketEventManager.emit(SOCKET_EVENTS.SEND_MESSAGE, message);
     return true;
-  };
+  }, []);
 
   return { messages, danmakus, sendMessage };
 };
