@@ -17,6 +17,7 @@ import { getLocalIPAddress } from './src/utils/network.js';
 import { syncRateLimiters } from './src/utils/rateLimiter.js';
 import { removeSession, socketUserMap } from './src/socket/state.js';
 import { broadcastOnlineUsers, broadcastUserRoles } from './src/socket/broadcasters.js';
+import { photoUpload } from './src/utils/photoUpload.js';
 
 // 导入事件处理器
 import authHandlers from './src/socket/handlers/authHandler.js';
@@ -31,7 +32,7 @@ app.use(helmet({
 }));
 const server = createServer(app);
 
-// 1. 初始化数据库与安全配置
+// 初始化数据库与安全配置
 syncRateLimiters(database);
 
 const ROOT_ADMIN = {
@@ -41,32 +42,31 @@ const ROOT_ADMIN = {
 };
 
 if (ROOT_ADMIN.password === 'admin123') {
-    console.error('\x1b[41m%s\x1b[0m', ' [SECURITY WARNING] ');
-    console.error('\x1b[31m%s\x1b[0m', ' Root Admin is using the DEFAULT password ("admin123").');
-    console.error('\x1b[31m%s\x1b[0m', ' Please change it immediately via ROOT_ADMIN_PASSWORD env variable!');
+    logger.warn('Root Admin is using the DEFAULT password ("admin123").', 'SECURITY');
+    logger.warn('Please change it immediately via ROOT_ADMIN_PASSWORD env variable!', 'SECURITY');
 }
 
 database.initRootAdmin(ROOT_ADMIN.username, ROOT_ADMIN.email, ROOT_ADMIN.password);
 
-// 2. 加载敏感词库
+// 加载敏感词库
 database.getProfanityList().forEach(word => profanityFilter.addWord(word));
 
-// 2.1 初始化脏字过滤设置
+// 初始化脏字过滤设置
 if (!database.getSetting('profanity_max_violations')) {
     database.setSetting('profanity_max_violations', '3');
 }
 
-// 2.2 初始化脏字过滤设置
+// 初始化脏字过滤设置
 if (!database.getSetting('profanity_mute_duration')) {
     database.setSetting('profanity_mute_duration', '30');
 }
 
-// 2.3 初始化照片记忆持续时长
+// 初始化照片记忆持续时长
 if (!database.getSetting('photo_memories_duration')) {
     database.setSetting('photo_memories_duration', '10');
 }
 
-// 3. 全局中间件
+// 全局中间件
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
@@ -88,7 +88,7 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// 5. 静态文件服务 - 提供上传的照片
+// 静态文件服务 - 提供上传的照片
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import jwt from 'jsonwebtoken'; // 引入 JWT
@@ -98,11 +98,17 @@ const __dirname = dirname(__filename);
 
 const JWT_SECRET = process.env.JWT_SECRET || 'new-year-secret-key-2025';
 
-// ✅ 新增：受保护的照片获取接口
+// ----------------------------------------------------------------------------
+// 3. 核心 API 路由
+// ----------------------------------------------------------------------------
+
+/**
+ * 安全资源访问：受 JWT 保护的照片获取接口
+ */
 app.get('/api/secure/photos/:filename', (req, res) => {
     const { filename } = req.params;
 
-    // 1. 身份验证
+    // 1. 验证 Authorization Header
     const authHeader = req.headers.authorization;
     if (!authHeader) return res.status(401).json({ error: '未授权访问' });
 
@@ -115,7 +121,7 @@ app.get('/api/secure/photos/:filename', (req, res) => {
         return res.status(403).json({ error: 'Token 无效或已过期' });
     }
 
-    // 2. 路径安全与文件存在性检查
+    // 2. 路径安全检查
     const safeFilename = path.basename(filename);
     const filePath = join(__dirname, 'uploads', 'photos', safeFilename);
 
@@ -126,36 +132,32 @@ app.get('/api/secure/photos/:filename', (req, res) => {
     }
 });
 
-// 6. 照片上传路由
-import { photoUpload } from './src/utils/photoUpload.js';
-
+/**
+ * 原始附件上传：Multer 路由
+ */
 app.post('/api/upload-photo', (req, res) => {
   photoUpload.single('photo')(req, res, (err) => {
-    if (err) {
-      // 捕获 multer 错误（包括文件过滤器抛出的错误）
-      return res.status(400).json({ error: err.message });
-    }
+    if (err) return res.status(400).json({ error: err.message });
 
     try {
-      if (!req.file) {
-        return res.status(400).json({ error: '没有上传文件' });
-      }
+      if (!req.file) return res.status(400).json({ error: '没有上传文件' });
 
-      // 1. 计算文件哈希（SHA-256，与前端一致）
+      // 1. 计算文件 SHA-256，用于前端比对和秒传逻辑
       const fileBuffer = fs.readFileSync(req.file.path);
       const hashSum = crypto.createHash('sha256');
       hashSum.update(fileBuffer);
       const md5 = hashSum.digest('hex');
 
-      // 2. 检查数据库中是否存在相同哈希的照片
+      // 2. MD5 去重逻辑：如果数据库已存在相同内容的照片，则复用旧记录
       const existingPhoto = database.getPhotoByMd5(md5);
       if (existingPhoto) {
-        // 如果存在，删除新上传的文件，直接使用旧照片
         try {
-          fs.unlinkSync(req.file.path);
-          console.log(`[Upload] Duplicate detected, deleted: ${req.file.filename}`);
+          fs.unlinkSync(req.file.path); // 删除物理重复文件
+          if (process.env.NODE_ENV !== 'production') {
+            logger.info(`Duplicate file detected and purged: ${req.file.filename}`, 'UPLOAD');
+          }
         } catch (e) {
-          console.error('Error deleting duplicate file:', e);
+          logger.error('Purge error', e, 'UPLOAD');
         }
 
         return res.json({
@@ -167,22 +169,23 @@ app.post('/api/upload-photo', (req, res) => {
         });
       }
 
-      // 正常返回文件URL和MD5
-      const fileUrl = `/uploads/photos/${req.file.filename}`;
+      // 3. 正常上传结果
       res.json({
         success: true,
-        url: fileUrl,
+        url: `/uploads/photos/${req.file.filename}`,
         filename: req.file.filename,
         md5: md5
       });
     } catch (error) {
-      console.error('Upload error:', error);
-      res.status(500).json({ error: '上传失败' });
+      logger.error('Internal upload process failure', error, 'UPLOAD');
+      res.status(500).json({ error: '上传内部处理失败' });
     }
   });
 });
 
-// 7. Socket.io 初始化
+// ----------------------------------------------------------------------------
+// 4. Socket.io 实时通信总线
+// ----------------------------------------------------------------------------
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
@@ -255,10 +258,25 @@ io.on('connection', (socket) => {
   });
 });
 
-// 5. 启动服务器
+// 启动服务器
+const HOST = process.env.HOST || '0.0.0.0';
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, '0.0.0.0', () => {
-  logger.success(`Server is running on port ${PORT}`, 'BOOT');
-  logger.info(`Local Access: http://localhost:${PORT}`, 'BOOT');
-  getLocalIPAddress().forEach(ip => logger.info(`Network Access: http://${ip}:${PORT}`, 'BOOT'));
+
+server.listen(PORT, HOST, () => {
+  const mode = process.env.NODE_ENV || 'development';
+  const decoration = '═'.repeat(50);
+
+  console.log('\n' + decoration);
+  logger.success(`🚀 2025 一起云跨年! 服务器已就绪`, 'BOOT');
+  logger.info(`环境模式: ${mode.toUpperCase()}`, 'BOOT');
+  logger.info(`监听地址: ${HOST}`, 'BOOT');
+  logger.info(`监听端口: ${PORT}`, 'BOOT');
+  logger.info(`Node 版本: ${process.version}`, 'BOOT');
+
+  console.log('─'.repeat(50));
+  logger.info(`Local:   http://localhost:${PORT}`, 'BOOT');
+  getLocalIPAddress().forEach(ip => {
+    logger.info(`Network: http://${ip}:${PORT}`, 'BOOT');
+  });
+  console.log(decoration + '\n');
 });

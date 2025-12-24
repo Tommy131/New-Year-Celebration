@@ -1,0 +1,50 @@
+server {
+    listen 80;
+    server_name yourdomain.com; # 替换为您的域名
+
+    # 强制跳转 HTTPS (建议生产环境开启)
+    # return 301 https://$server_name$request_uri;
+
+    # 静态前端资源 (如果是 SPA 部署)
+    location / {
+        root /var/www/new-year-celebration/dist;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 后端 API 转发
+    location /api/ {
+        proxy_pass http://127.0.0.1:3001; # 后端服务地址
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 允许上传大文件 (10MB)
+        client_max_body_size 10M;
+    }
+
+    # Socket.io 实时通信转发 (必须配置 WebSocket 支持)
+    location /socket.io/ {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        # 增加超时限制，防止 WebSocket 意外断开
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+    }
+
+    # uploads 图片资源缓存优化 (可选)
+    # 虽然后端有控制路由，但通常 uploads 下的文件可以通过 nginx 直接服务以提高性能
+    # location /uploads/ {
+    #     alias /var/www/new-year-celebration/server/uploads/;
+    #     expires 7d;
+    #     add_header Cache-Control "public";
+    # }
+}
