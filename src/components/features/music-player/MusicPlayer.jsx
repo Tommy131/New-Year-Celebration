@@ -8,6 +8,7 @@ import PlaylistContent from './components/PlaylistContent';
 import StatusTooltip from './components/StatusTooltip';
 import { musicPlayerController } from '../../../services/musicPlayerController';
 import { soundManager } from '../../../services/soundManager';
+import { logger } from '../../../utils/logger';
 
 import celebrationBgMusic from '../../../assets/sounds/celebration.mp3';
 
@@ -56,7 +57,7 @@ const MusicPlayer = () => {
                         if (err.name === 'NotAllowedError') {
                             soundManager.isAudioBlocked = true;
                         }
-                        console.error("播放失败:", err);
+                        logger.error("播放失败:", err);
                     });
                 }
             }

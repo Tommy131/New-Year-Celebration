@@ -25,6 +25,14 @@ export const BackgroundLayer = ({ gradients, isTransitioning, showStars, showFir
                 }}
             />
 
+            {/* 增强文字对比度的暗角效果 */}
+            <div
+                className="fixed inset-0 pointer-events-none z-[2]"
+                style={{
+                    background: 'radial-gradient(circle, rgba(0,0,0,0) 0%, rgba(0,0,0,0.15) 100%)'
+                }}
+            />
+
             {/* Stars and Fireworks */}
             <Stars show={showStars} />
             <Fireworks showFireworks={showFireworks} />

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { logger } from '../../../../utils/logger';
 
 export const useAudioPlayer = (playlist) => {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -57,7 +58,7 @@ export const useAudioPlayer = (playlist) => {
         if (isPlaying) {
             audio.pause();
         } else {
-            audio.play().catch(err => console.error("Playback failed:", err));
+            audio.play().catch(err => logger.error("Playback failed:", err));
         }
         // 🔧 不再手动设置 isPlaying，由 play/pause 事件监听器自动处理
     };
@@ -106,7 +107,7 @@ export const useAudioPlayer = (playlist) => {
         if (wasPlaying) {
           setTimeout(() => {
             if (audioRef.current) {
-              audioRef.current.play().catch(err => console.error("Playback failed:", err));
+              audioRef.current.play().catch(err => logger.error("Playback failed:", err));
             }
           }, 0);
         }

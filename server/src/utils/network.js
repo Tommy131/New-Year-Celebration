@@ -20,11 +20,14 @@ export function getLocalIPAddress() {
 }
 
 /**
- * 获取客户端真实 IP
+ * 获取客户端真实 IP (兼容 Cloudflare, Nginx 代理)
  * @param {import('socket.io').Socket} socket
  * @returns {string}
  */
 export function getClientIP(socket) {
-  // Try to get from headers first (if behind proxy), then handshake
-  return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
+  return (
+    socket.handshake.headers['cf-connecting-ip'] ||
+    socket.handshake.headers['x-forwarded-for']?.split(',')[0].trim() ||
+    socket.handshake.address
+  );
 }

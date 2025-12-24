@@ -3,6 +3,7 @@ import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { socket, manualConnect, manualDisconnect } from '../services/socket';
 import { SOCKET_EVENTS, ROLES, ROLE_LABELS } from '../utils/constants';
+import { logger } from '../utils/logger';
 
 export const useAuth = () => {
   const [username, setUsername] = useState('');
@@ -41,8 +42,22 @@ export const useAuth = () => {
   useEffect(() => {
     const onConnect = () => {
       setIsConnected(true);
-      // 被动重连：如果断开后重新连上且之前是登录状态，可能需要重新同步身份？
-      // 目前后端在重连后会保留 session 映射（通过 socket.id 变化处理），但建议前端也检查
+
+      // 🚀 修复移动端重连后“断片”问题：
+      // 如果断开重连了，且当前 UI 处于登录状态，后端可能因为 Socket ID 映射丢失而不处理该用户的消息。
+      // 我们需要静默使用 Token 重新“宣誓”主权。
+      const savedAuth = localStorage.getItem('userAuth');
+      if (savedAuth) {
+        try {
+          const data = JSON.parse(savedAuth);
+          if (data.token && isLoggedIn) {
+            logger.log('🔄 检测到断线重连，正在静默恢复会话身份...');
+            socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token });
+          }
+        } catch (e) {
+          logger.error('会话自动同步失败:', e);
+        }
+      }
     };
     const onDisconnect = () => setIsConnected(false);
 
@@ -53,7 +68,7 @@ export const useAuth = () => {
         socket.off('connect', onConnect);
         socket.off('disconnect', onDisconnect);
     };
-  }, []);
+  }, [isLoggedIn]); // 依赖 isLoggedIn 以确保 re-sync 逻辑能拿到最新状态
 
   // 辅助函数：保存认证信息
   const saveAuthData = useCallback((data) => {
@@ -122,7 +137,7 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.TOKEN_EXPIRED]: () => {
-      console.warn('🔑 Token 已过期或无效');
+      logger.warn('🔑 Token 已过期或无效');
       setIsAuthenticating(false);
       localStorage.removeItem('userAuth');
       setIsLoggedIn(false);
@@ -152,7 +167,7 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.ROLE_UPDATED]: (data) => {
-      console.log('🔔 收到自己的权限更新:', data);
+      logger.log('🔔 收到自己的权限更新:', data);
 
       setRole(data.role);
 
@@ -175,7 +190,7 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.USER_ROLE_CHANGED]: (data) => {
-      console.log('🌐 收到权限变更广播:', data);
+      logger.log('🌐 收到权限变更广播:', data);
       const { userUuid, newRole } = data;
       if (!userUuid) return;
       updateRoleMap(userUuid, newRole);
@@ -219,7 +234,7 @@ export const useAuth = () => {
     },
 
     ['settings_updated']: (settings) => {
-      console.log('⚙️ 收到服务器设置更新:', settings);
+      logger.log('⚙️ 收到服务器设置更新:', settings);
       if (settings.photoMemoriesDuration) {
         setPhotoMemoriesDuration(parseInt(settings.photoMemoriesDuration, 10));
       }
@@ -298,7 +313,7 @@ export const useAuth = () => {
     banUser: (targetUuid, reason, durationHours) => socketEventManager.emit('admin_ban_user', { targetUuid, reason, durationHours }),
     unbanUser: (targetUuid) => socketEventManager.emit('admin_unban_user', { targetUuid }),
     assignRole: (targetUuid, newRole) => {
-      console.log('🎯 发送权限变更请求:', { targetUuid, newRole });
+      logger.log('🎯 发送权限变更请求:', { targetUuid, newRole });
       socketEventManager.emit('admin_assign_role', { targetUuid, role: newRole });
     },
     updateGameConfig: (config) => socketEventManager.emit('admin_update_game_config', config),
@@ -307,7 +322,7 @@ export const useAuth = () => {
     refreshUserRoles: () => socketEventManager.emit('request_user_roles'),
     // 新增：更新服务器设置
     updateSetting: (key, value) => {
-      console.log('⚙️ 更新服务器设置:', { key, value });
+      logger.log('⚙️ 更新服务器设置:', { key, value });
       socketEventManager.emit('admin_update_setting', { key, value });
     },
     // 新增：删除/隐藏内容
@@ -344,3 +359,4 @@ export const useAuth = () => {
     setPhotoMemoriesDuration
   };
 };
+

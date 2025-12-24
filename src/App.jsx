@@ -8,6 +8,8 @@ import { SecurityGuard } from './components/ui/common/SecurityGuard';
 import MusicPlayer from './components/features/music-player/MusicPlayer';
 import { useAuth } from './contexts/AuthContext';
 import { useSound } from './hooks/useSound';
+import { logger } from './utils/logger';
+import { API_CONFIG } from './api.config.js';
 import './styles/animations.css';
 
 const App = () => {
@@ -64,7 +66,7 @@ const App = () => {
         origin: { y: 0.9 },
         spread: 70,
         ticks: 300,
-        zIndex: 200,
+        zIndex: 99999,
         colors: ['#FF0000', '#FFD700', '#FFFFFF', '#0000FF']
       };
 
@@ -84,7 +86,7 @@ const App = () => {
         origin: { x: 1, y: 1 }
       });
     } catch (err) {
-      console.info('🎊 Confetti animation suggests: run "npm install canvas-confetti" for the full effect!');
+      logger.info('🎊 Confetti animation suggests: run "npm install canvas-confetti" for the full effect!');
     }
   };
 
@@ -147,10 +149,19 @@ const App = () => {
           <h2 className="text-2xl font-black mb-4 bg-gradient-to-r from-red-400 to-yellow-400 bg-clip-text text-transparent">
             身份校验已通过！
           </h2>
-          <p className="text-white/80 text-lg font-medium mb-8 leading-relaxed">
+          <p className="text-white/80 text-lg font-medium mb-4 leading-relaxed">
             准备好加入我们，开启一场属于未来的
             <span className="text-white font-bold block mt-1">云端跨年狂欢了吗？</span>
           </p>
+
+          {API_CONFIG.VERSION.isBeta && (
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-8 text-left">
+              <p className="text-amber-200/80 text-xs leading-relaxed flex items-start gap-2">
+                <span className="mt-0.5">⚠️</span>
+                <span><strong>内测版重要提示：</strong>当前版本正处于压力测试阶段，可能会出现音效中断或连接波动等不稳定情况。感谢您的包容与支持！</span>
+              </p>
+            </div>
+          )}
           <button
             onClick={() => {
               playConfetti({ volume: 0.8 }); // 再次播放

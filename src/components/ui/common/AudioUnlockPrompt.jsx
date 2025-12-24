@@ -38,14 +38,22 @@ export const AudioUnlockPrompt = () => {
 
     if (!isBlocked) return null;
 
+    const handleManualUnlock = () => {
+        soundManager.unlockAudio();
+    };
+
     return (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center pointer-events-none">
+        <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center cursor-pointer"
+            onClick={handleManualUnlock}
+            onTouchStart={handleManualUnlock}
+        >
             {/* 全局背景遮罩 - 增强沉浸感，引导用户点击 */}
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in" />
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-md animate-fade-in pointer-events-auto" />
 
             <div
-                className="relative z-10 flex flex-col items-center animate-bounce-slow"
-                style={{ marginTop: '200px' }}
+                className="relative z-10 flex flex-col items-center animate-bounce-slow pointer-events-auto"
+                style={{ marginTop: '100px' }}
             >
                 <div className="bg-white/10 backdrop-blur-2xl border border-white/20 px-10 py-6 rounded-[40px] flex items-center gap-6 shadow-[0_0_80px_rgba(0,0,0,0.6)]">
                     <div className="w-16 h-16 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-full flex items-center justify-center animate-pulse shadow-[0_0_30px_rgba(234,179,8,0.4)]">

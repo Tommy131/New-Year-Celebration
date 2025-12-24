@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ImageSkeleton } from './ImageSkeleton';
+import { fetchSecureImage } from '../../../utils/secureFetcher';
 
 /**
  * 安全图片组件
  * 功能：
- * 1. 防止右键保存
- * 2. 防止拖拽保存
+ * 1. 自动处理 JWT 认证的图片加载
+ * 2. 防止右键保存 & 防止拖拽保存
  * 3. 懒加载骨架屏
  * 4. 水印叠加（可选）
  */
@@ -22,16 +23,49 @@ export const SecureImage = ({
 }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
+    const [displaySrc, setDisplaySrc] = useState('');
     const imgRef = useRef(null);
 
     useEffect(() => {
-        // 重置加载状态
-        if (src) {
-            // 如果是 Data URL（Base64），不需要加载状态
-            const isDataUrl = src.startsWith('data:');
-            setIsLoading(!isDataUrl);
-            setHasError(false);
-        }
+        let isMounted = true;
+
+        const loadSecureImage = async () => {
+            if (!src) return;
+
+            // 如果已经是 blob 或 data url，直接使用
+            if (src.startsWith('blob:') || src.startsWith('data:')) {
+                if (isMounted) {
+                    setDisplaySrc(src);
+                    setIsLoading(false);
+                    setHasError(false);
+                }
+                return;
+            }
+
+            try {
+                if (isMounted) setIsLoading(true);
+
+                // 调用安全获取工具
+                const secureUrl = await fetchSecureImage(src);
+
+                if (isMounted) {
+                    setDisplaySrc(secureUrl);
+                    // 注意：这里先保持 isLoading，等真实 img 标签加载完再关闭
+                    setHasError(false);
+                }
+            } catch (err) {
+                if (isMounted) {
+                    setHasError(true);
+                    setIsLoading(false);
+                }
+            }
+        };
+
+        loadSecureImage();
+
+        return () => {
+            isMounted = false;
+        };
     }, [src]);
 
     const handleLoad = (e) => {
@@ -57,8 +91,8 @@ export const SecureImage = ({
         return false;
     };
 
-    if (!src) {
-        return <ImageSkeleton className={className} />;
+    if (!src || hasError) {
+        return <ImageSkeleton className={className} isError={hasError} />;
     }
 
     return (
@@ -71,26 +105,28 @@ export const SecureImage = ({
             )}
 
             {/* 实际图片 */}
-            <img
-                ref={imgRef}
-                src={src}
-                alt={alt}
-                onLoad={handleLoad}
-                onError={handleError}
-                onContextMenu={handleContextMenu}
-                onDragStart={handleDragStart}
-                draggable="false"
-                className={`w-full h-full transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
-                style={{
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                    MozUserSelect: 'none',
-                    msUserSelect: 'none',
-                    WebkitUserDrag: 'none',
-                    pointerEvents: isLoading ? 'none' : 'auto'
-                }}
-                {...props}
-            />
+            {displaySrc && (
+                <img
+                    ref={imgRef}
+                    src={displaySrc}
+                    alt={alt}
+                    onLoad={handleLoad}
+                    onError={handleError}
+                    onContextMenu={handleContextMenu}
+                    onDragStart={handleDragStart}
+                    draggable="false"
+                    className={`w-full h-full transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
+                    style={{
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                        MozUserSelect: 'none',
+                        msUserSelect: 'none',
+                        WebkitUserDrag: 'none',
+                        pointerEvents: isLoading ? 'none' : 'auto'
+                    }}
+                    {...props}
+                />
+            )}
 
             {/* 透明防护层 */}
             <div
@@ -118,3 +154,4 @@ export const SecureImage = ({
         </div>
     );
 };
+

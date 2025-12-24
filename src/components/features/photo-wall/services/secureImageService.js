@@ -1,4 +1,5 @@
 import { fetchSecureImage } from '../../../../utils/secureFetcher';
+import { logger } from '../../../../utils/logger';
 
 /**
  * 安全图片加载服务
@@ -29,10 +30,11 @@ class SecureImageService {
       this.blobCache.set(url, blobUrl);
       return blobUrl;
     } catch (error) {
-      console.error('SecureImageService Error:', error);
+      logger.error('SecureImageService Error:', error);
       return ''; // 如果失败，返回空字符串，不再降级回原始 URL，避免 404
     }
   }
+
 
   /**
    * 释放特定的 Blob URL

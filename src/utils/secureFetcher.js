@@ -1,3 +1,5 @@
+import { logger } from './logger';
+import { SOCKET_URL } from '../services/socket';
 
 /**
  * 安全资源获取工具
@@ -20,15 +22,16 @@ export const fetchSecureImage = async (originalUrl) => {
     // 3. 获取认证 Token
     const authData = localStorage.getItem('userAuth');
     if (!authData) {
-        console.warn('未找到认证信息，无法加载受保护图片:', filename);
+        logger.warn('未找到认证信息，无法加载受保护图片:', filename);
         return originalUrl; // 尝试直接加载（可能会 404/403）
     }
 
     let token;
     try {
-        token = JSON.parse(authData).token;
+        const parsedAuth = JSON.parse(authData);
+        token = parsedAuth.token;
     } catch (e) {
-        console.error('认证信息解析失败');
+        logger.error('认证信息解析失败');
         return originalUrl;
     }
 
@@ -38,7 +41,8 @@ export const fetchSecureImage = async (originalUrl) => {
 
     // 4. 请求受保护的 API
     // 注意：这里假设 API 路径与 Server 端配置一致 (/api/secure/photos/:filename)
-    const endpoint = `/api/secure/photos/${filename}`;
+    // 使用 SOCKET_URL 确保在跨域部署时也能正确连接后端
+    const endpoint = `${SOCKET_URL}/api/secure/photos/${filename}`;
 
     try {
         const response = await fetch(endpoint, {
@@ -55,7 +59,7 @@ export const fetchSecureImage = async (originalUrl) => {
         const blob = await response.blob();
         return URL.createObjectURL(blob);
     } catch (error) {
-        console.error('受保护图片加载失败:', error);
+        logger.error('受保护图片加载失败:', error);
         return originalUrl;
     }
 };

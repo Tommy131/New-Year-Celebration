@@ -2,6 +2,8 @@
  * SoundManager - 音效管理中心
  * 负责音频资源的预加载、播放控制以及全局音量管理
  */
+import { logger } from '../utils/logger';
+
 
 // 导入所有音频文件 (Vite 会在构建时处理这些导入)
 import successSound from '../assets/sounds/success.mp3';
@@ -80,11 +82,17 @@ class SoundManager {
         if (typeof document !== 'undefined') {
             const unlock = () => {
                 this.unlockAudio();
-                document.removeEventListener('click', unlock);
-                document.removeEventListener('touchstart', unlock);
+                // 只有成功解锁后才移除监听器，如果由于某些原因失败了，下次点击还能重试
+                if (this.isUnlocked) {
+                    ['click', 'touchstart', 'mousedown', 'pointerdown', 'touchend'].forEach(evt => {
+                        document.removeEventListener(evt, unlock);
+                    });
+                }
             };
-            document.addEventListener('click', unlock);
-            document.addEventListener('touchstart', unlock);
+
+            ['click', 'touchstart', 'mousedown', 'pointerdown', 'touchend'].forEach(evt => {
+                document.addEventListener(evt, unlock, { passive: true });
+            });
         }
     }
 
@@ -93,22 +101,22 @@ class SoundManager {
      */
     unlockAudio() {
         if (this.isUnlocked) return;
-        console.log('[SoundManager] 检测到用户交互，正在尝试解锁全局音频...');
+        logger.log('[SoundManager] 检测到用户交互，正在尝试解锁全局音频...');
 
         const silentAudio = new Audio();
         silentAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
         silentAudio.play().then(() => {
-            console.log('[SoundManager] 全局音频已成功解锁 ✅');
+            logger.log('[SoundManager] 全局音频已成功解锁 ✅');
             this.isUnlocked = true;
             this.isAudioBlocked = false; // 解锁后清除拦截标志
             // 解锁后，如果之前有因为拦截而失败的新年音效，可以尝试在这里补发一次
             if (this.lastFailedNewYear) {
-                console.log('[SoundManager] 正在补发之前失败的新年音效...');
+                logger.log('[SoundManager] 正在补发之前失败的新年音效...');
                 this.playNewYear();
                 this.lastFailedNewYear = false;
             }
         }).catch(e => {
-            console.warn('[SoundManager] 全局音频解锁失败:', e.message);
+            logger.warn('[SoundManager] 全局音频解锁失败:', e.message);
         });
     }
 
@@ -130,15 +138,15 @@ class SoundManager {
             audio.play().catch(err => {
                 if (err.name === 'NotAllowedError') {
                     this.isAudioBlocked = true; // 触发拦截警告
-                    console.warn(`[SoundManager] 浏览器拦截了自动播放 (${soundType})，等待用户交互解锁。`);
+                    logger.warn(`[SoundManager] 浏览器拦截了自动播放 (${soundType})，等待用户交互解锁。`);
                 } else {
-                    console.warn(`[SoundManager] 播放失败 (${soundType}):`, err.message);
+                    logger.warn(`[SoundManager] 播放失败 (${soundType}):`, err.message);
                 }
             });
 
             return audio;
         } catch (e) {
-            console.error(`[SoundManager] 无法播放音效: ${soundType}`, e);
+            logger.error(`[SoundManager] 无法播放音效: ${soundType}`, e);
         }
     }
 
@@ -161,12 +169,12 @@ class SoundManager {
             audio.loop = options.loop || false;
 
             audio.play().catch(err => {
-                console.warn(`[SoundManager] 烟花音效播放失败 (${this.fireworksIndex}):`, err.message);
+                logger.warn(`[SoundManager] 烟花音效播放失败 (${this.fireworksIndex}):`, err.message);
             });
 
             return audio;
         } catch (e) {
-            console.error(`[SoundManager] 无法播放烟花音效`, e);
+            logger.error(`[SoundManager] 无法播放烟花音效`, e);
         }
     }
 
@@ -187,15 +195,15 @@ class SoundManager {
             mainAudio.play().catch(err => {
                 if (err.name === 'NotAllowedError') {
                     this.lastFailedNewYear = true; // 记录失败，等待解锁后重试
-                    console.warn(`[SoundManager] 新年音效被拦截，已加入补发对列。`);
+                    logger.warn(`[SoundManager] 新年音效被拦截，已加入补发对列。`);
                 } else {
-                    console.warn(`[SoundManager] 新年主音效播放失败:`, err.message);
+                    logger.warn(`[SoundManager] 新年主音效播放失败:`, err.message);
                 }
             });
 
             return mainAudio;
         } catch (e) {
-            console.error(`[SoundManager] 无法播放新年音效`, e);
+            logger.error(`[SoundManager] 无法播放新年音效`, e);
         }
     }
 

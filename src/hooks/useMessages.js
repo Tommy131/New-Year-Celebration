@@ -3,6 +3,7 @@ import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
 import { useSound } from './useSound';
+import { logger } from '../utils/logger';
 
 export const useMessages = (currentUsername = '') => {
   const [messages, setMessages] = useState([]);
@@ -35,7 +36,7 @@ export const useMessages = (currentUsername = '') => {
     },
 
     [SOCKET_EVENTS.INITIAL_MESSAGES]: (initialMessages) => {
-      console.log('📨 收到历史消息:', initialMessages?.length || 0, '条');
+      logger.log('📨 收到历史消息:', initialMessages?.length || 0, '条');
       setMessages(Array.isArray(initialMessages) ? initialMessages : []);
     }
   };
@@ -49,7 +50,7 @@ export const useMessages = (currentUsername = '') => {
   useEffect(() => {
     if (fetchedRef.current) return;
 
-    console.log('📤 请求历史消息...');
+    logger.log('📤 请求历史消息...');
     socketEventManager.emit('get_messages');
     fetchedRef.current = true;
   }, []);
@@ -74,3 +75,4 @@ export const useMessages = (currentUsername = '') => {
 
   return { messages, danmakus, sendMessage };
 };
+

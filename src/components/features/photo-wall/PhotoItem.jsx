@@ -151,19 +151,15 @@ export default function PhotoItem({
             </div>
           ) : (
             <div className="relative group/img">
-              {photo.imageData ? (
-                <SecureImage
-                  src={photo.imageData}
-                  alt={photo.thoughts}
-                  onLoad={() => setImageError(false)}
-                  onError={() => setImageError(true)}
-                  showWatermark={false}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gray-100">
-                  <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-                </div>
-              )}
+
+              <SecureImage
+                src={photo.imageData || photo.url}
+                alt={photo.thoughts}
+                onLoad={() => setImageError(false)}
+                onError={() => setImageError(true)}
+                showWatermark={false}
+              />
+
               {photo.isViolated && isAdmin && (
                 <div className="absolute inset-0 bg-red-500/20 flex flex-col items-center justify-center backdrop-blur-[2px] opacity-0 group-hover/img:opacity-100 transition-opacity">
                   <ShieldAlert size={40} className="text-white drop-shadow-lg mb-2" />

@@ -1,5 +1,6 @@
 import { socketEventManager } from '../../../../services/socketEventManager';
 import { SOCKET_URL } from '../../../../services/socket';
+import { logger } from '../../../../utils/logger';
 
 /**
  * 照片墙Socket服务
@@ -11,9 +12,9 @@ class PhotoWallService {
   async uploadPhoto(file, time, thoughts, x, y) {
     try {
       // 1. 计算文件 MD5
-      console.log('[PhotoWall] Calculating file hash...');
+      logger.log('[PhotoWall] Calculating file hash...');
       const md5 = await this.calculateFileMD5(file);
-      console.log('[PhotoWall] File MD5:', md5);
+      logger.log('[PhotoWall] File MD5:', md5);
 
       // 2. 检查 MD5 是否已存在
       const checkResult = await this.checkPhotoMD5(md5);
@@ -22,11 +23,11 @@ class PhotoWallService {
 
       if (checkResult.exists) {
         // MD5 已存在，直接复用
-        console.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
+        logger.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
         filename = checkResult.filename;
       } else {
         // MD5 不存在，上传新文件
-        console.log('[PhotoWall] Uploading new file...');
+        logger.log('[PhotoWall] Uploading new file...');
         const formData = new FormData();
         formData.append('photo', file);
 
@@ -41,7 +42,7 @@ class PhotoWallService {
 
         const { url, filename: uploadedFilename } = await response.json();
         filename = uploadedFilename || url.split('/').pop();
-        console.log('[PhotoWall] Upload successful:', filename);
+        logger.log('[PhotoWall] Upload successful:', filename);
       }
 
       // 3. 通过Socket保存照片信息（只发送文件名）
@@ -56,7 +57,7 @@ class PhotoWallService {
 
       return { success: true, isDuplicate: checkResult.exists };
     } catch (error) {
-      console.error('Upload photo error:', error);
+      logger.error('Upload photo error:', error);
       throw error;
     }
   }
@@ -81,7 +82,7 @@ class PhotoWallService {
               resolve(hashHex);
               return;
             } catch (cryptoError) {
-              console.warn('[PhotoWall] Crypto API failed, using fallback:', cryptoError);
+              logger.warn('[PhotoWall] Crypto API failed, using fallback:', cryptoError);
             }
           }
 
@@ -103,16 +104,16 @@ class PhotoWallService {
                          file.size.toString(16).padStart(8, '0') +
                          file.lastModified.toString(16).padStart(16, '0');
 
-          console.log('[PhotoWall] Using fallback hash algorithm');
+          logger.log('[PhotoWall] Using fallback hash algorithm');
           resolve(hashHex);
         } catch (error) {
-          console.error('[PhotoWall] Hash calculation failed:', error);
+          logger.error('[PhotoWall] Hash calculation failed:', error);
           reject(error);
         }
       };
 
       reader.onerror = () => {
-        console.error('[PhotoWall] File read error:', reader.error);
+        logger.error('[PhotoWall] File read error:', reader.error);
         reject(reader.error);
       };
 
@@ -184,3 +185,4 @@ class PhotoWallService {
 }
 
 export const photoWallService = new PhotoWallService();
+

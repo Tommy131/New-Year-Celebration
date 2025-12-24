@@ -149,8 +149,8 @@ export const SECURITY = {
   DOMAIN_WHITELIST: [
     'localhost',
     '127.0.0.1',
-    'new-year-celebration.pages.dev', // 示例域名
-    'new-year.example.com'          // 示例域名
+    'countdown.owoblog.com',
+    'countdown.owoserver.com',
   ],
   // 屏蔽调试器的间隔时间 (ms)
   DEVTOOLS_POLLING_INTERVAL: 500,

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
+import { logger } from '../utils/logger';
 
 export const useOnlineCount = () => {
   const [count, setCount] = useState(0);
@@ -28,11 +29,12 @@ export const useOnlineCount = () => {
   useEffect(() => {
     if (fetchedRef.current) return;
 
-    console.log('📤 请求实时在线数据...');
+    logger.log('📤 请求实时在线数据...');
     socketEventManager.emit('request_online_data');
     fetchedRef.current = true;
   }, []);
 
   return { count, onlineUsers, guestInfo };
 };
+
 

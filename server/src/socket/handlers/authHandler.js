@@ -5,6 +5,7 @@ import { logger } from '../../utils/logger.js';
 import { profanityFilter } from '../../profanity.js';
 import { authService } from '../../services/authService.js';
 import { socketResponse } from '../../utils/responseHelper.js';
+import { getClientIP } from '../../utils/network.js';
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'new-year-secret-key-2025';
@@ -53,7 +54,7 @@ function handleAuthSuccess(io, socket, user) {
 }
 
 export default function authHandlers(io, socket) {
-    const clientIP = socket.handshake.address;
+    const clientIP = getClientIP(socket);
 
     // --- Login Handler ---
     socket.on('login', ({ identifier, password }) => {

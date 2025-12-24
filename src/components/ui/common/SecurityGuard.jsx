@@ -13,17 +13,26 @@ export const SecurityGuard = ({ userRole }) => {
 
     useEffect(() => {
         // --- 1. 域名安全性校验 (反扒) ---
-        const hostname = window.location.hostname;
-        const isWhitelisted = SECURITY.DOMAIN_WHITELIST.some(domain =>
-            hostname === domain || hostname.endsWith('.' + domain)
-        );
+        const hostname = window.location.hostname.toLowerCase();
 
-        if (!isWhitelisted && process.env.NODE_ENV === 'production') {
+        // 修正：使用 Vite 标准的环境变量判断
+        const isProduction = import.meta.env.PROD || process.env.NODE_ENV === 'production';
+
+        const isWhitelisted = SECURITY.DOMAIN_WHITELIST.some(domain => {
+            const d = domain.toLowerCase();
+            return hostname === d || hostname.endsWith('.' + d);
+        });
+
+        if (!isWhitelisted && isProduction) {
+            console.error(`[Security] Unauthorized domain access: ${hostname}`);
             document.body.innerHTML = `
-                <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; color: #ff0000; font-family: sans-serif; text-align: center; padding: 20px;">
-                    <h1>⚠️ 访问被拒绝 (Access Denied)</h1>
-                    <p>当前域名未经授权，请访问官方地址。</p>
-                    <p>Host: ${hostname}</p>
+                <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0a0a0a; color: #ff4d4f; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center; padding: 20px;">
+                    <div style="font-size: 64px; margin-bottom: 20px;">⚠️</div>
+                    <h1 style="margin: 0; font-size: 24px; letter-spacing: 1px;">访问被拒绝 (Access Denied)</h1>
+                    <p style="color: #666; margin: 20px 0;">当前域名 [${hostname}] 未在授权白名单中</p>
+                    <div style="background: #1a1a1a; padding: 15px 25px; rounded: 8px; border: 1px solid #333; color: #aaa; font-size: 14px;">
+                        请联系管理员或访问官方发布地址
+                    </div>
                 </div>
             `;
             return;

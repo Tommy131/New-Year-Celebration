@@ -127,7 +127,7 @@ export const Countdown = ({ countdown }) => {
               {/* 倒计时文字 */}
               <div className="mt-4 md:mt-8">
                 <div className={`text-xl sm:text-3xl md:text-5xl font-bold ${isCritical ? 'text-red-300' : 'text-white/90'
-                  } tracking-wider uppercase animate-pulse`}>
+                  } tracking-wider uppercase animate-pulse drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]`}>
                   {isCritical ? '⚡ 即将跨年 ⚡' : '距离新年还有'}
                 </div>
                 <div className="text-lg sm:text-2xl md:text-4xl font-medium text-white/70 mt-2 tracking-widest">

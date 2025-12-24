@@ -26,6 +26,8 @@ import adminHandlers from './src/socket/handlers/adminHandler.js';
 import { setupPhotoHandlers } from './src/socket/handlers/photoHandlers.js';
 
 const app = express();
+app.set('trust proxy', 1); // 信任一级代理 (Nginx)
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
   crossOriginEmbedderPolicy: false,
@@ -76,16 +78,27 @@ const allowedOrigins = [
   ...getLocalIPAddress().map(ip => `http://${ip}:3000`),
 ];
 
+// 生产环境支持从环境变量添加允许的域名
+if (process.env.ALLOWED_ORIGINS) {
+  const envOrigins = process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim());
+  allowedOrigins.push(...envOrigins);
+}
+
 app.use(cors({
   origin: (origin, callback) => {
+    // 允许没有 origin (如移动端或服务器间请求)
+    // 允许白名单内的域名
+    // 开发模式下允许所有
     if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === 'development') {
       callback(null, true);
     } else {
+      logger.warn(`拦截到未授权的跨域请求: ${origin}`, 'CORS');
       callback(new Error('CORS: Not Allowed'));
     }
   },
   credentials: true
 }));
+
 app.use(express.json());
 
 // 静态文件服务 - 提供上传的照片
@@ -204,7 +217,15 @@ const io = new Server(server, {
 
 // 挂载 Socket 事件
 io.on('connection', (socket) => {
-  const clientIP = socket.handshake.address;
+  // 专门适配 Cloudflare 和 Nginx 链链路：
+  // 1. 优先取 Cloudflare 提供的原始 IP
+  // 2. 其次取 Nginx 转发的列表中的第一个
+  // 3. 最后回退到连接地址
+  const clientIP =
+    socket.handshake.headers['cf-connecting-ip'] ||
+    socket.handshake.headers['x-forwarded-for']?.split(',')[0].trim() ||
+    socket.handshake.address;
+
   logger.info(`New connection: ${socket.id} (IP: ${clientIP})`, 'SOCKET');
 
   // [DEBUG] 开发环境全量请求日志

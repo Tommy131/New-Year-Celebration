@@ -19,6 +19,7 @@ export const OnlineUsersModal = ({ isOpen, onClose, onlineUsers = [], guestInfo 
             isOpen={isOpen}
             onClose={onClose}
             title="当前在线用户"
+            className="md:max-w-2xl lg:max-w-3xl transition-all duration-500"
         >
             <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-2 mt-2 space-y-4">
                 {/* 已登录用户列表 */}
@@ -55,16 +56,16 @@ export const OnlineUsersModal = ({ isOpen, onClose, onlineUsers = [], guestInfo 
                                 {guestInfo.map((guest, index) => (
                                     <div
                                         key={`guest-${guest.ip}-${index}`}
-                                        className="bg-white/5 border border-white/10 rounded-lg p-3 flex items-center gap-3"
+                                        className="bg-white/5 border border-white/10 rounded-lg p-3 flex items-center gap-3 hover:bg-white/10 transition-colors"
                                     >
-                                        <div className="w-8 h-8 rounded-full bg-gray-500/20 flex items-center justify-center">
-                                            <Globe className="w-4 h-4 text-gray-400" />
+                                        <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+                                            <Globe className="w-5 h-5 text-blue-400/60" />
                                         </div>
-                                        <div className="flex-1">
-                                            <div className="text-sm font-medium text-white/80">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-sm font-bold text-white/80">
                                                 匿名用户 #{index + 1}
                                             </div>
-                                            <div className="text-xs text-white/40 font-mono">
+                                            <div className="text-xs text-white/40 font-mono break-all leading-tight mt-1">
                                                 IP: {guest.ip}
                                             </div>
                                         </div>

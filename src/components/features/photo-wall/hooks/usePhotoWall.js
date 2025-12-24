@@ -3,6 +3,7 @@ import { useSocketEvent } from '../../../../hooks/useSocketEvent';
 import { socketEventManager } from '../../../../services/socketEventManager';
 import { photoWallService } from '../services/photoWallService';
 import { findNonOverlappingPosition } from '../utils/photoOverlapUtils';
+import { logger } from '../../../../utils/logger';
 
 /**
  * 照片墙状态管理Hook（对接后端）
@@ -21,13 +22,13 @@ export const usePhotoWall = (currentUserId, playCamera) => {
   // 照片墙事件处理器
   const photoEventHandlers = {
     'initial_photos': (serverPhotos) => {
-      console.log('📸 收到照片列表:', serverPhotos?.length || 0, '张');
+      logger.log('📸 收到照片列表:', serverPhotos?.length || 0, '张');
       setPhotos(Array.isArray(serverPhotos) ? serverPhotos : []);
       setIsLoading(false);
     },
 
     'photo_added': (photo) => {
-      console.log('📸 新照片添加:', photo.id);
+      logger.log('📸 新照片添加:', photo.id);
       setPhotos(prev => [...prev, { ...photo, isNew: true }]);
 
       // 仅对发布者生效：播放音效和显示闪光灯
@@ -124,7 +125,7 @@ export const usePhotoWall = (currentUserId, playCamera) => {
   useEffect(() => {
     if (fetchedRef.current) return;
 
-    console.log('📤 请求照片列表...');
+    logger.log('📤 请求照片列表...');
     socketEventManager.emit('get_photos');
     fetchedRef.current = true;
   }, []);
@@ -145,7 +146,7 @@ export const usePhotoWall = (currentUserId, playCamera) => {
 
       return result;
     } catch (error) {
-      console.error('Failed to upload photo:', error);
+      logger.error('Failed to upload photo:', error);
       throw error;
     }
   };
@@ -242,3 +243,4 @@ export const usePhotoWall = (currentUserId, playCamera) => {
     handleWallClick
   };
 };
+

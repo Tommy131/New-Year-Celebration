@@ -3,6 +3,7 @@ import { useSocketEvent } from './useSocketEvent';
 import { socketEventManager } from '../services/socketEventManager';
 import { SOCKET_EVENTS } from '../utils/constants';
 import { useSound } from './useSound';
+import { logger } from '../utils/logger';
 
 export const useWishes = () => {
   const [wishes, setWishes] = useState([]);
@@ -16,12 +17,12 @@ export const useWishes = () => {
     },
 
     [SOCKET_EVENTS.INITIAL_WISHES]: (initialWishes) => {
-      console.log('🎁 收到历史祝福:', initialWishes?.length || 0, '条');
+      logger.log('🎁 收到历史祝福:', initialWishes?.length || 0, '条');
       setWishes(Array.isArray(initialWishes) ? initialWishes : []);
     },
 
     [SOCKET_EVENTS.WISH_ERROR]: (error) => {
-      console.error('祝福发送失败:', error.message);
+      logger.error('祝福发送失败:', error.message);
     }
   };
 
@@ -34,7 +35,7 @@ export const useWishes = () => {
   useEffect(() => {
     if (fetchedRef.current) return;
 
-    console.log('📤 请求历史祝福...');
+    logger.log('📤 请求历史祝福...');
     socketEventManager.emit('get_wishes');
     fetchedRef.current = true;
   }, []);
@@ -48,7 +49,7 @@ export const useWishes = () => {
     // 检查用户是否已经发送过愿望
     const hasWished = wishes.some(wish => wish.user === username);
     if (hasWished) {
-      console.log('用户已经发送过愿望');
+      logger.log('用户已经发送过愿望');
       return false;
     }
 
@@ -66,3 +67,4 @@ export const useWishes = () => {
 
   return { wishes, sendWish };
 };
+

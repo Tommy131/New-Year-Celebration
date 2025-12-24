@@ -1,5 +1,6 @@
 import { database } from '../database.js';
 import { logger } from '../utils/logger.js';
+import { getClientIP } from '../utils/network.js';
 
 /**
  * 广播在线用户列表 (区分已登录用户和匿名连接)
@@ -12,18 +13,19 @@ export const broadcastOnlineUsers = (io, targetSocket = null) => {
     const guests = [];
 
     allSockets.forEach(s => {
+        const currentIP = getClientIP(s);
         if (s.userData) {
             loggedInUsers.push({
                 uuid: s.userData.uuid,
                 username: s.userData.username,
                 role: s.userData.role,
-                ip: s.handshake.address,
+                ip: currentIP,
                 email: s.userData.email
             });
         } else {
             guests.push({
                 id: s.id,
-                ip: s.handshake.address
+                ip: currentIP
             });
         }
     });

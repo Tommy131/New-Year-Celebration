@@ -304,19 +304,13 @@ export default function PhotoViewerModal({
           <div className="flex-1 overflow-y-auto custom-viewer-scrollbar touch-pan-y">
             {/* 照片展示区 - 确保图片不被裁剪且下方留出空间 */}
             <div className="w-full bg-black flex items-center justify-center items-center p-2">
-              {photo.imageData ? (
-                <SecureImage
-                  src={photo.imageData}
-                  alt=""
-                  className="w-80 h-auto max-h-[70vh] object-contain shadow-2xl"
-                  onError={() => setImageError(true)}
-                  showWatermark={false}
-                />
-              ) : (
-                <div className="w-full h-[50vh] flex items-center justify-center bg-gray-900/50">
-                  <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin" />
-                </div>
-              )}
+              <SecureImage
+                src={photo.imageData || photo.url}
+                alt=""
+                className="w-80 h-auto max-h-[70vh] object-contain shadow-2xl"
+                onError={() => setImageError(true)}
+                showWatermark={false}
+              />
             </div>
 
             {/* 内容区 - 使用明显的背景色区分，并添加更大的底部间距 */}
@@ -341,19 +335,13 @@ export default function PhotoViewerModal({
 
           {/* 左侧：照片大图 (70%) - 固定 */}
           <div className="w-[70%] h-full flex items-center justify-center p-8 bg-black/40">
-            {photo.imageData ? (
-              <SecureImage
-                src={photo.imageData}
-                alt=""
-                className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-                onError={() => setImageError(true)}
-                showWatermark={false}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <div className="w-12 h-12 border-4 border-red-500 border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
+            <SecureImage
+              src={photo.imageData || photo.url}
+              alt=""
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+              onError={() => setImageError(true)}
+              showWatermark={false}
+            />
           </div>
 
           {/* 右侧：信息面板 (30%) - 整体滚动 */}

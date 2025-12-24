@@ -7,7 +7,9 @@ import { database } from '../../database.js';
 export default function chatHandlers(io, socket) {
     // 处理获取历史消息请求
     socket.on('get_messages', () => {
-        if (!socket.userData) return;
+        if (!socket.userData) {
+            return socketResponse.error(socket, 'error', { message: '认证信息丢失，请刷新或等待重连', code: 'UNAUTHORIZED' });
+        }
         try {
             const recentMessages = database.getRecentMessages();
             const formattedMessages = recentMessages.map(m => ({
@@ -42,7 +44,9 @@ export default function chatHandlers(io, socket) {
     });
 
     socket.on('send_message', (payload) => {
-        if (!socket.userData) return;
+        if (!socket.userData) {
+            return socketResponse.error(socket, 'error', { message: '认证状态已失效，正在尝试自动恢复...', code: 'UNAUTHORIZED' });
+        }
 
         try {
             const result = chatService.sendMessage(socket.userData.uuid, payload);

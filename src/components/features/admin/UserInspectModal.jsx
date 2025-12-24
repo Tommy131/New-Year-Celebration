@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, User, MessageSquare, Image as ImageIcon, Shield, Clock, Ban, RefreshCw, ExternalLink, ShieldAlert, Trash2 } from 'lucide-react';
 import { RoleBadge, StatusIndicator, ConfirmModal } from '../../ui/common';
 import { ROLES } from '../../../utils/constants';
+import { SecureImage } from '../../ui/common/SecureImage';
 
 export const UserInspectModal = ({
     user,
@@ -108,13 +109,11 @@ export const UserInspectModal = ({
                                     className="group relative aspect-square rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-red-500/50 transition-all cursor-pointer"
                                     onClick={() => onViewPhoto && onViewPhoto(photo)}
                                 >
-                                    {photo.imageData ? (
-                                        <img src={photo.imageData} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center bg-gray-800">
-                                            <div className="w-6 h-6 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-                                        </div>
-                                    )}
+                                    <SecureImage
+                                        src={photo.imageData || photo.url}
+                                        alt=""
+                                        className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                                    />
                                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 text-center">
                                         <p className="text-[10px] text-white/90 line-clamp-2 italic mb-2">"{photo.thoughts || '无描述'}"</p>
                                         <ExternalLink size={14} className="text-red-400" />

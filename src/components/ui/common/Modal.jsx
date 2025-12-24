@@ -11,7 +11,8 @@ export const Modal = ({
     children,
     type = 'info', // 'success', 'error', 'warning', 'info'
     autoClose = false,
-    autoCloseDelay = 3000
+    autoCloseDelay = 3000,
+    className = ""
 }) => {
     const [isVisible, setIsVisible] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -97,6 +98,7 @@ export const Modal = ({
                     "relative bg-gradient-to-br backdrop-blur-xl border-2 rounded-2xl shadow-2xl max-w-md w-full transform transition-all duration-300",
                     config.bg,
                     config.border,
+                    className,
                     isAnimating ? "scale-100 translate-y-0" : "scale-95 translate-y-4"
                 )}
                 onClick={(e) => e.stopPropagation()}

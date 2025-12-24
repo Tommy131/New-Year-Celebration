@@ -1,4 +1,5 @@
 import { socket } from './socket';
+import { logger } from '../utils/logger';
 
 /**
  * Socket事件管理器 - 统一管理所有socket事件的订阅和取消订阅
@@ -18,13 +19,14 @@ class SocketEventManager {
     const eventKey = `${event}_${key}`;
 
     if (this.eventHandlers.has(eventKey)) {
-      console.warn(`事件处理器已存在: ${eventKey}`);
+      logger.warn(`事件处理器已存在: ${eventKey}`);
       return;
     }
 
     socket.on(event, handler);
     this.eventHandlers.set(eventKey, { event, handler });
   }
+
 
   /**
    * 批量注册事件处理器
