@@ -9,7 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // 创建上传目录
-const uploadDir = path.join(__dirname, '../../uploads/photos');
+export const uploadDir = path.join(__dirname, '../../uploads/photos');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

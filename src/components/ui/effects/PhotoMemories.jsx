@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
+import { SecureImage } from '../common/SecureImage';
 
 // 全局活跃照片注册表，用于防止多个组件实例同时显示同一张图
 const activePhotoIds = new Set();
@@ -93,7 +94,7 @@ export const PhotoMemories = ({ photos = [], side = 'left', duration = 600 }) =>
                 loadStatusRef.current = { loaded: false, id: nextPhoto.id };
                 setIsImageLoaded(false);
                 setIsVisible(false); // 确保初始是隐藏的
-                setCurrentPhoto(nextPhoto);
+                setCurrentPhoto(nextPhoto); // 直接使用照片对象（包含 imageData）
                 activePhotoIds.add(nextPhoto.id);
 
                 // --- 2. 加载阶段 ---
@@ -178,18 +179,14 @@ export const PhotoMemories = ({ photos = [], side = 'left', duration = 600 }) =>
                     </div>
 
                     <div className="relative bg-gray-100 overflow-hidden shadow-inner aspect-[4/5]">
-                        <img
-                            src={currentPhoto.url}
+                        <SecureImage
+                            src={currentPhoto.imageData || currentPhoto.url}
                             alt="Memory"
                             className="w-full h-full object-cover block"
                             onLoad={handleImageLoad}
                             style={{ opacity: isImageLoaded ? 1 : 0 }}
+                            showWatermark={false}
                         />
-                        {!isImageLoaded && (
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-                            </div>
-                        )}
                     </div>
 
                     <div className="py-3 flex items-center justify-center">

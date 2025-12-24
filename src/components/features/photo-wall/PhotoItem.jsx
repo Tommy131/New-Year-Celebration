@@ -4,7 +4,7 @@ import { Modal } from "../../ui/common/Modal";
 import Image404Placeholder from "./Image404Placeholder";
 import ViolationPlaceholder from "./ViolationPlaceholder";
 import { usePhotoDrag } from "./hooks/usePhotoDrag";
-import { secureImageService } from "./services/secureImageService";
+import { SecureImage } from "../../ui/common/SecureImage";
 
 export default function PhotoItem({
   photo,
@@ -21,37 +21,18 @@ export default function PhotoItem({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tempRotation, setTempRotation] = useState(photo.rotate || 0);
   const [imageError, setImageError] = useState(false);
-  const [displayUrl, setDisplayUrl] = useState('');
   const [isApplyingNewAnimation, setIsApplyingNewAnimation] = useState(photo.isNew || false);
   const photoItemRef = useRef(null);
 
-  // 处理安全图片加载 (Blob 加密)
+  // 如果是新照片，显示动画后重置标志
   React.useEffect(() => {
-    let isMounted = true;
-
-    const loadSecureImage = async () => {
-      if (!photo.url) return;
-      const url = await secureImageService.getSecureUrl(photo.url);
-      if (isMounted) {
-        setDisplayUrl(url);
-      }
-    };
-
-    loadSecureImage();
-
-    // 如果是新照片，显示动画后重置标志
     if (photo.isNew) {
       const timer = setTimeout(() => {
         setIsApplyingNewAnimation(false);
       }, 1000);
       return () => clearTimeout(timer);
     }
-
-    return () => {
-      isMounted = false;
-      // 注意：这里不主动 revoke，由服务层统一管理或在列表销毁时管理
-    };
-  }, [photo.url]);
+  }, [photo.isNew]);
 
   // 使用拖拽hook处理所有拖拽和长按逻辑
   const {
@@ -85,13 +66,17 @@ export default function PhotoItem({
     const element = photoItemRef.current;
     if (!element) return;
 
-    // 添加非passive的touchmove监听器
+    // 添加非passive的touch监听器以支持preventDefault
+    element.addEventListener('touchstart', handleTouchStart, { passive: false });
     element.addEventListener('touchmove', handleTouchMove, { passive: false });
+    element.addEventListener('touchend', handleTouchEnd, { passive: false });
 
     return () => {
+      element.removeEventListener('touchstart', handleTouchStart);
       element.removeEventListener('touchmove', handleTouchMove);
+      element.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [handleTouchMove]);
+  }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
   const handleRotate = (degrees) => {
     setTempRotation(prev => prev + degrees);
@@ -145,8 +130,6 @@ export default function PhotoItem({
           '--initial-x': `${photo.x}px`
         }}
         onMouseDown={handleMouseDown}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
       >
         <div className="polaroid" onClick={(e) => {
           e.stopPropagation();
@@ -168,12 +151,19 @@ export default function PhotoItem({
             </div>
           ) : (
             <div className="relative group/img">
-              <img
-                src={displayUrl || photo.url}
-                alt={photo.thoughts}
-                draggable="false"
-                onError={() => setImageError(true)}
-              />
+              {photo.imageData ? (
+                <SecureImage
+                  src={photo.imageData}
+                  alt={photo.thoughts}
+                  onLoad={() => setImageError(false)}
+                  onError={() => setImageError(true)}
+                  showWatermark={false}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                  <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+              )}
               {photo.isViolated && isAdmin && (
                 <div className="absolute inset-0 bg-red-500/20 flex flex-col items-center justify-center backdrop-blur-[2px] opacity-0 group-hover/img:opacity-100 transition-opacity">
                   <ShieldAlert size={40} className="text-white drop-shadow-lg mb-2" />

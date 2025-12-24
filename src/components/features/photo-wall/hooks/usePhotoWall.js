@@ -138,10 +138,12 @@ export const usePhotoWall = (currentUserId, playCamera) => {
       const nonOverlappingPos = findNonOverlappingPosition({ x, y }, photos);
 
       // 上传到服务器（会自动广播）
-      await photoWallService.uploadPhoto(file, time, thoughts, nonOverlappingPos.x, nonOverlappingPos.y);
+      const result = await photoWallService.uploadPhoto(file, time, thoughts, nonOverlappingPos.x, nonOverlappingPos.y);
 
       // 关闭上传面板
       setIsUploadOpen(false);
+
+      return result;
     } catch (error) {
       console.error('Failed to upload photo:', error);
       throw error;

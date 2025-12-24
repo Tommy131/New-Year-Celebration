@@ -205,11 +205,17 @@ export default function PhotoManagementPanel({
                                     className="w-20 h-20 rounded-lg bg-gray-900 shrink-0 overflow-hidden cursor-pointer relative"
                                     onClick={(e) => { e.stopPropagation(); onViewPhoto(photo); }}
                                 >
-                                    <img
-                                        src={photo.url}
-                                        alt=""
-                                        className="w-full h-full object-cover"
-                                    />
+                                    {photo.imageData ? (
+                                        <img
+                                            src={photo.imageData}
+                                            alt=""
+                                            className="w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-gray-800">
+                                            <div className="w-6 h-6 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+                                        </div>
+                                    )}
                                     {photo.isViolated && (
                                         <div className="absolute inset-0 bg-red-500/40 flex items-center justify-center">
                                             <ShieldAlert size={20} className="text-white" />

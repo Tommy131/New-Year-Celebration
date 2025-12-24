@@ -16,7 +16,7 @@ export default function chatHandlers(io, socket) {
                 time: m.created_at
             }));
             socket.emit('initial_messages', formattedMessages);
-            logger.socket(socket.id, 'get_messages', `Sent ${formattedMessages.length} messages`);
+            // logger.socket(socket.id, 'get_messages', `Sent ${formattedMessages.length} messages`);
         } catch (error) {
             logger.error('Failed to get messages', error);
             socket.emit('initial_messages', []);
@@ -34,7 +34,7 @@ export default function chatHandlers(io, socket) {
                 time: w.created_at
             }));
             socket.emit('initial_wishes', formattedWishes);
-            logger.socket(socket.id, 'get_wishes', `Sent ${formattedWishes.length} wishes`);
+            // logger.socket(socket.id, 'get_wishes', `Sent ${formattedWishes.length} wishes`);
         } catch (error) {
             logger.error('Failed to get wishes', error);
             socket.emit('initial_wishes', []);

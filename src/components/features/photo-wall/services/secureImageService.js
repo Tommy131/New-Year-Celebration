@@ -1,3 +1,5 @@
+import { fetchSecureImage } from '../../../../utils/secureFetcher';
+
 /**
  * 安全图片加载服务
  * 通过 fetch 获取图片数据并转换为 Blob URL，防止直接暴露原始图片地址
@@ -21,17 +23,14 @@ class SecureImageService {
     }
 
     try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Failed to fetch image: ${response.statusText}`);
-
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
+      // 使用统一的安全获取工具
+      const blobUrl = await fetchSecureImage(url);
 
       this.blobCache.set(url, blobUrl);
       return blobUrl;
     } catch (error) {
       console.error('SecureImageService Error:', error);
-      return url; // 降级处理：返回原始 URL
+      return ''; // 如果失败，返回空字符串，不再降级回原始 URL，避免 404
     }
   }
 

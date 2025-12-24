@@ -75,12 +75,14 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
         const element = elementRef.current;
         const container = element.offsetParent;
         if (container) {
-          const containerW = container.clientWidth;
-          const containerH = container.clientHeight;
+          // 获取画布的实际尺寸（考虑缩放）
+          const canvasScale = parseFloat(container.style.transform?.match(/scale\(([^)]+)\)/)?.[1] || 1);
+          const containerW = container.clientWidth / canvasScale;
+          const containerH = container.clientHeight / canvasScale;
           const elementW = element.offsetWidth;
           const elementH = element.offsetHeight;
 
-          // 考虑缩放后的实际尺寸（transform-origin 默认是 center）
+          // 考虑照片自身缩放后的实际尺寸（transform-origin 默认是 center）
           const scale = photo.scale || 1;
           const scaledW = elementW * scale;
           const scaledH = elementH * scale;
@@ -89,9 +91,7 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
           const widthDiff = (scaledW - elementW) / 2;
           const heightDiff = (scaledH - elementH) / 2;
 
-          // 钳制范围：保证缩放后的边缘不超出容器
-          // minX: 边缘偏移量 + 安全边距
-          // maxX: 容器宽 - 元素宽 - 边缘偏移量 - 安全边距
+          // 钳制范围：保证缩放后的边缘不超出画布
           newX = Math.max(widthDiff + 10, Math.min(containerW - elementW - widthDiff - 10, newX));
           newY = Math.max(heightDiff + 10, Math.min(containerH - elementH - heightDiff - 10, newY));
         }
@@ -180,12 +180,14 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
         const element = elementRef.current;
         const container = element.offsetParent;
         if (container) {
-          const containerW = container.clientWidth;
-          const containerH = container.clientHeight;
+          // 获取画布的实际尺寸（考虑缩放）
+          const canvasScale = parseFloat(container.style.transform?.match(/scale\(([^)]+)\)/)?.[1] || 1);
+          const containerW = container.clientWidth / canvasScale;
+          const containerH = container.clientHeight / canvasScale;
           const elementW = element.offsetWidth;
           const elementH = element.offsetHeight;
 
-          // 考虑缩放后的实际尺寸
+          // 考虑照片自身缩放后的实际尺寸
           const scale = photo.scale || 1;
           const scaledW = elementW * scale;
           const scaledH = elementH * scale;

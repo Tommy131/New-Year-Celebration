@@ -24,7 +24,7 @@ export const UserInspectModal = ({
         const userPhotos = allPhotos.filter(p => p.userId === user.username);
         const userComments = allPhotos.flatMap(p =>
             (p.comments || []).filter(c => c.userUuid === user.uuid || c.username === user.username)
-                .map(c => ({ ...c, photoId: p.id, photoUrl: p.url }))
+                .map(c => ({ ...c, photoId: p.id, photoImageData: p.imageData }))
         );
         const userMessages = allMessages.filter(m => m.userUuid === user.uuid || m.user === user.username);
 
@@ -108,7 +108,13 @@ export const UserInspectModal = ({
                                     className="group relative aspect-square rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-red-500/50 transition-all cursor-pointer"
                                     onClick={() => onViewPhoto && onViewPhoto(photo)}
                                 >
-                                    <img src={photo.url} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+                                    {photo.imageData ? (
+                                        <img src={photo.imageData} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-gray-800">
+                                            <div className="w-6 h-6 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+                                        </div>
+                                    )}
                                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 text-center">
                                         <p className="text-[10px] text-white/90 line-clamp-2 italic mb-2">"{photo.thoughts || '无描述'}"</p>
                                         <ExternalLink size={14} className="text-red-400" />
@@ -158,7 +164,13 @@ export const UserInspectModal = ({
                                         className="w-16 h-16 rounded-lg bg-gray-900 overflow-hidden shrink-0 border border-white/10 cursor-pointer"
                                         onClick={() => onViewPhoto && onViewPhoto({ id: comment.photoId })}
                                     >
-                                        <img src={comment.photoUrl} alt="" className="w-full h-full object-cover" />
+                                        {comment.photoImageData ? (
+                                            <img src={comment.photoImageData} alt="" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <div className="w-full h-full flex items-center justify-center bg-gray-800">
+                                                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">

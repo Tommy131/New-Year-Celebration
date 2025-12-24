@@ -112,18 +112,19 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
     };
 
     const handleReasonConfirm = (reason) => {
-        const { type, targetPhotos } = reasonModal;
-        if (type === 'delete') {
+        const { type, targetPhotos, targetPhoto } = reasonModal;
+        if (type === 'delete' && targetPhotos) {
             targetPhotos.forEach(p => deletePhoto(p.id, reason));
-        } else if (type === 'violate') {
-            targetPhotos.forEach(p => violatePhoto(p.id, true, reason));
+        } else if (type === 'violate' && targetPhoto) {
+            violatePhoto(targetPhoto.id, true, reason);
         }
-        setReasonModal({ isOpen: false, type: null, targetPhotos: [] });
+        setReasonModal({ isOpen: false, type: null, targetPhotos: [], targetPhoto: null });
     };
 
     const handleAddPhoto = async (photoData) => {
         try {
             await addPhoto(photoData);
+            // 无感上传，不提示重复信息
         } catch (error) {
             setErrorModal({
                 isOpen: true,
@@ -248,7 +249,8 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                     onAddComment={addComment}
                     onDeleteComment={deleteComment}
                     onDeletePhoto={() => handlePhotoDelete(activePhoto)}
-                    currentUserId={userUuid}
+                    onUpdatePhoto={updatePhoto}
+                    currentUserId={currentUserId}
                     isAdmin={isAdmin}
                     onInspectUser={onInspectUser}
                 />

@@ -6,36 +6,138 @@ import { SOCKET_URL } from '../../../../services/socket';
  */
 class PhotoWallService {
   /**
-   * 上传照片
+   * 上传照片（带 MD5 去重）
    */
   async uploadPhoto(file, time, thoughts, x, y) {
     try {
-      // 1. 上传文件到服务器
-      const formData = new FormData();
-      formData.append('photo', file);
+      // 1. 计算文件 MD5
+      console.log('[PhotoWall] Calculating file hash...');
+      const md5 = await this.calculateFileMD5(file);
+      console.log('[PhotoWall] File MD5:', md5);
 
-      const response = await fetch(`${SOCKET_URL}/api/upload-photo`, {
-        method: 'POST',
-        body: formData
-      });
+      // 2. 检查 MD5 是否已存在
+      const checkResult = await this.checkPhotoMD5(md5);
 
-      if (!response.ok) {
-        throw new Error('上传文件失败');
+      let filename;
+
+      if (checkResult.exists) {
+        // MD5 已存在，直接复用
+        console.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
+        filename = checkResult.filename;
+      } else {
+        // MD5 不存在，上传新文件
+        console.log('[PhotoWall] Uploading new file...');
+        const formData = new FormData();
+        formData.append('photo', file);
+
+        const response = await fetch(`${SOCKET_URL}/api/upload-photo`, {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error('上传文件失败');
+        }
+
+        const { url, filename: uploadedFilename } = await response.json();
+        filename = uploadedFilename || url.split('/').pop();
+        console.log('[PhotoWall] Upload successful:', filename);
       }
 
-      const { url, md5 } = await response.json();
+      // 3. 通过Socket保存照片信息（只发送文件名）
+      socketEventManager.emit('upload_photo', {
+        filename,
+        time,
+        thoughts,
+        x,
+        y,
+        md5
+      });
 
-      // 2. 将相对URL转换为完整URL
-      const fullUrl = url.startsWith('http') ? url : `${SOCKET_URL}${url}`;
-
-      // 3. 通过Socket保存照片信息
-      socketEventManager.emit('upload_photo', { url: fullUrl, time, thoughts, x, y, md5 });
-
-      return { success: true };
+      return { success: true, isDuplicate: checkResult.exists };
     } catch (error) {
       console.error('Upload photo error:', error);
       throw error;
     }
+  }
+
+  /**
+   * 计算文件哈希（兼容版本）
+   */
+  async calculateFileMD5(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = async (e) => {
+        try {
+          const arrayBuffer = e.target.result;
+
+          // 方法1: 尝试使用 Web Crypto API (HTTPS 环境)
+          if (window.crypto && window.crypto.subtle) {
+            try {
+              const hashBuffer = await window.crypto.subtle.digest('SHA-256', arrayBuffer);
+              const hashArray = Array.from(new Uint8Array(hashBuffer));
+              const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+              resolve(hashHex);
+              return;
+            } catch (cryptoError) {
+              console.warn('[PhotoWall] Crypto API failed, using fallback:', cryptoError);
+            }
+          }
+
+          // 方法2: 降级方案 - 使用简单哈希
+          const bytes = new Uint8Array(arrayBuffer);
+          let hash = 0;
+
+          // 使用 FNV-1a 哈希算法
+          const FNV_PRIME = 0x01000193;
+          let fnvHash = 0x811c9dc5;
+
+          for (let i = 0; i < bytes.length; i++) {
+            fnvHash ^= bytes[i];
+            fnvHash = Math.imul(fnvHash, FNV_PRIME);
+          }
+
+          // 转换为十六进制字符串（64位）
+          const hashHex = (fnvHash >>> 0).toString(16).padStart(8, '0') +
+                         file.size.toString(16).padStart(8, '0') +
+                         file.lastModified.toString(16).padStart(16, '0');
+
+          console.log('[PhotoWall] Using fallback hash algorithm');
+          resolve(hashHex);
+        } catch (error) {
+          console.error('[PhotoWall] Hash calculation failed:', error);
+          reject(error);
+        }
+      };
+
+      reader.onerror = () => {
+        console.error('[PhotoWall] File read error:', reader.error);
+        reject(reader.error);
+      };
+
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /**
+   * 检查 MD5 是否已存在
+   */
+  async checkPhotoMD5(md5) {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        resolve({ exists: false });
+      }, 5000); // 5秒超时
+
+      const handler = (result) => {
+        clearTimeout(timeout);
+        socketEventManager.off('md5_check_result', handler);
+        resolve(result);
+      };
+
+      socketEventManager.on('md5_check_result', handler);
+      socketEventManager.emit('check_photo_md5', { md5 });
+    });
   }
 
   /**

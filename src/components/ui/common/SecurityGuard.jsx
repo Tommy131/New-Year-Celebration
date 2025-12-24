@@ -29,14 +29,38 @@ export const SecurityGuard = ({ userRole }) => {
             return;
         }
 
-        // --- 2. 禁止 UI 交互 (禁止复制/拖拽) ---
+        // --- 2. 禁止 UI 交互 (禁止复制/拖拽/图片保存) ---
         const handleContextMenu = (e) => e.preventDefault();
         const handleSelectStart = (e) => e.preventDefault();
         const handleDragStart = (e) => e.preventDefault();
 
+        // 特别针对图片的保护
+        const handleImageDrag = (e) => {
+            if (e.target.tagName === 'IMG') {
+                e.preventDefault();
+                return false;
+            }
+        };
+
         document.addEventListener('contextmenu', handleContextMenu);
         document.addEventListener('selectstart', handleSelectStart);
         document.addEventListener('dragstart', handleDragStart);
+        document.addEventListener('drag', handleImageDrag);
+
+        // 添加全局样式禁止图片选择和拖拽
+        const styleElement = document.createElement('style');
+        styleElement.textContent = `
+            img {
+                -webkit-user-select: none !important;
+                -moz-user-select: none !important;
+                -ms-user-select: none !important;
+                user-select: none !important;
+                -webkit-user-drag: none !important;
+                -webkit-touch-callout: none !important;
+                pointer-events: auto !important;
+            }
+        `;
+        document.head.appendChild(styleElement);
 
         // --- 3. 键盘快捷键屏蔽 (禁止 F12, Ctrl+S, Ctrl+U, Ctrl+Shift+I) ---
         const handleKeyDown = (e) => {
@@ -67,22 +91,52 @@ export const SecurityGuard = ({ userRole }) => {
 
         document.addEventListener('keydown', handleKeyDown);
 
-        // --- 4. 调试器干扰 (反逆向 - 仅针对非管理员) ---
+        // --- 4. 强力调试器检测与熔断 (Anti-Debugger Enhanced) ---
         let debuggerTimer;
         if (!isAdmin) {
             debuggerTimer = setInterval(() => {
-                // 这个 debugger 语句会在开发者工具打开时生效，导致程序暂停
-                // 从而让非专业人士极难调试
+                const start = performance.now();
+
+                // 触发调试断点
                 (function () { return false; }['constructor']('debugger')['call']());
-            }, SECURITY.DEVTOOLS_POLLING_INTERVAL);
+
+                // 检测是否发生了断点暂停 (如果时间差超过 100ms，说明被人为/断点暂停了)
+                if (performance.now() - start > 100) {
+                    console.clear();
+                    // 1. 熔断页面渲染
+                    document.body.innerHTML = `
+                        <div style="height: 100vh; background: #000; color: #ff0000; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: monospace; z-index: 999999;">
+                            <h1 style="font-size: 3rem; margin-bottom: 1rem;">🚫 403 Forbidden</h1>
+                            <p style="font-size: 1.2rem; opacity: 0.8;">非法调试操作已被拦截 (Illegal Debugging Detected)</p>
+                            <p style="font-size: 0.9rem; color: #666; margin-top: 2rem;">System Lockdown Initiated.</p>
+                        </div>
+                    `;
+
+                    // 2. 冻结核心对象
+                    try {
+                        Object.freeze(document);
+                        Object.freeze(window);
+                    } catch (e) { }
+
+                    // 3. 阻断后续操作
+                    window.location.reload = function () { };
+
+                    // 4. 抛出致命错误终止执行栈
+                    throw new Error('Security Violation: Debugger Connected');
+                }
+            }, SECURITY.DEVTOOLS_POLLING_INTERVAL || 1000);
         }
 
         return () => {
             document.removeEventListener('contextmenu', handleContextMenu);
             document.removeEventListener('selectstart', handleSelectStart);
             document.removeEventListener('dragstart', handleDragStart);
+            document.removeEventListener('drag', handleImageDrag);
             document.removeEventListener('keydown', handleKeyDown);
             if (debuggerTimer) clearInterval(debuggerTimer);
+            if (styleElement && styleElement.parentNode) {
+                styleElement.parentNode.removeChild(styleElement);
+            }
         };
     }, [isAdmin, userRole]);
 

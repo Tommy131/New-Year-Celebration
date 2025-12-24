@@ -31,6 +31,7 @@
   transition: box-shadow 0.3s ease, z-index 0s;
   border: 1px solid rgba(0,0,0,0.05);
   border-radius: 2px;
+  touch-action: none;
 }
 
 /* Hover effect - 只改变阴影和层级，不改变transform */
