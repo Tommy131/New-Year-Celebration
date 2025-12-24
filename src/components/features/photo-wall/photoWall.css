@@ -3,15 +3,22 @@
   height: calc(100vh - 75px); /* Adjust for header */
   position: relative;
   overflow: hidden;
-  background: radial-gradient(circle at center, rgba(30, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.6) 100%);
-  perspective: 2000px; /* Enhanced perspective for 3D */
+  background: #0a0a0a;
+  perspective: 2000px;
 }
 
 .photo-wall {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: 4000px; /* 固定大宽度的画布 */
+  height: 2500px; /* 固定大高度的画布 */
   transform-style: preserve-3d;
+  border: 4px dashed rgba(255, 255, 255, 0.2);
+  background:
+    radial-gradient(circle at center, rgba(30, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.4) 100%),
+    repeating-linear-gradient(rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 100px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 100px);
+  box-shadow: 0 0 100px rgba(0,0,0,0.8);
+  margin: 0 auto;
 }
 
 .photo-item {

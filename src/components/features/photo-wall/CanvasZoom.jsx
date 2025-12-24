@@ -168,35 +168,35 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
     return (
         <div className="relative w-full h-full overflow-hidden">
             {/* 缩放控制按钮 */}
-            <div className="absolute top-4 right-4 z-30 flex flex-col gap-2 bg-black/40 backdrop-blur-md rounded-xl p-2 border border-white/10">
+            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex flex-col gap-1.5 sm:gap-2 bg-black/40 backdrop-blur-md rounded-lg sm:rounded-xl p-1.5 sm:p-2 border border-white/10 shadow-2xl">
                 <button
                     onClick={() => handleZoom(SCALE_STEP)}
                     disabled={scale >= MAX_SCALE}
-                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 sm:p-2 rounded-md sm:rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                     title="放大 (Ctrl+滚轮)"
                 >
-                    <ZoomIn size={20} />
+                    <ZoomIn size={16} className="sm:w-5 sm:h-5" />
                 </button>
 
                 <button
                     onClick={() => handleZoom(-SCALE_STEP)}
                     disabled={scale <= MIN_SCALE}
-                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 sm:p-2 rounded-md sm:rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                     title="缩小 (Ctrl+滚轮)"
                 >
-                    <ZoomOut size={20} />
+                    <ZoomOut size={16} className="sm:w-5 sm:h-5" />
                 </button>
 
                 <button
                     onClick={handleReset}
-                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all"
+                    className="p-1.5 sm:p-2 rounded-md sm:rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all"
                     title="重置视图"
                 >
-                    <Maximize2 size={20} />
+                    <Maximize2 size={16} className="sm:w-5 sm:h-5" />
                 </button>
 
                 {/* 缩放比例显示 */}
-                <div className="text-white text-xs text-center font-bold mt-1">
+                <div className="text-white text-[10px] sm:text-xs text-center font-bold mt-0.5 sm:mt-1">
                     {Math.round(scale * 100)}%
                 </div>
             </div>
@@ -227,8 +227,8 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
 
             {/* 使用提示 */}
             {scale !== 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-black/60 backdrop-blur-md rounded-full px-4 py-2 border border-white/10">
-                    <p className="text-white/80 text-xs">
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-black/60 backdrop-blur-md rounded-full px-4 py-2 border border-white/10 whitespace-nowrap hidden xs:block">
+                    <p className="text-white/80 text-[10px] sm:text-xs">
                         💡 拖动空白处移动视图 | Ctrl+滚轮缩放
                     </p>
                 </div>

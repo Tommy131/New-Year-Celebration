@@ -136,34 +136,53 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
 
     return (
         <div className="photo-wall-container">
-            <div className="absolute top-8 left-8 z-20 pointer-events-none">
-                <div className="flex items-center gap-4">
-                    <div>
-                        <h2 className="text-3xl font-black text-white flex items-center gap-3">
-                            <span className="text-red-500">📸</span>
-                            跨年时光墙
+            {/* 顶部悬浮操作中心 */}
+            <div className="absolute top-3 left-3 right-3 sm:top-6 sm:left-6 sm:right-6 z-30 pointer-events-none flex items-start justify-between">
+                {/* 左侧标题区 */}
+                <div className="pointer-events-auto bg-black/40 backdrop-blur-xl border border-white/10 p-2.5 px-4 sm:p-4 sm:px-6 rounded-2xl sm:rounded-3xl shadow-2xl transition-all hover:bg-black/50 overflow-hidden max-w-[90vw]">
+                    <div className="flex items-center gap-2 sm:gap-4">
+                        <div className="flex flex-col min-w-0">
+                            <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2 tracking-tight whitespace-nowrap">
+                                <span className="bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent opacity-90">
+                                    跨年时光墙
+                                </span>
+                            </h2>
+                            <p className="text-[10px] uppercase tracking-[0.2em] font-bold mt-0.5 text-red-500/80 drop-shadow-[0_0_8px_rgba(239,68,68,0.3)]">
+                                New Year Memories
+                            </p>
+                        </div>
+
+                        {/* 分隔线 */}
+                        <div className="h-6 sm:h-8 w-px bg-white/10 mx-1 sm:mx-2"></div>
+
+                        {/* 按钮组 */}
+                        <div className="flex items-center gap-1.5 sm:gap-2">
                             <button
                                 onClick={() => setIsManagementOpen(true)}
-                                className="ml-2 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 transition-all pointer-events-auto flex items-center gap-2 text-sm font-bold"
+                                className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-all text-xs sm:text-sm font-bold border border-white/5 active:scale-95 group"
                                 title="管理我的照片"
                             >
-                                <FolderOpen size={18} />
-                                管理
+                                <FolderOpen size={14} className="sm:w-4 sm:h-4 group-hover:scale-110 transition-transform" />
+                                <span className="hidden sm:inline">管理</span>
                             </button>
-                        </h2>
-                        <p className="text-white/40 text-sm mt-1">点击空白处上传照片，记录跨年瞬间</p>
-                    </div>
 
-                    {/* 画布缩放时显示的上传按钮 */}
-                    {canvasScale !== 1 && (
-                        <button
-                            onClick={() => setIsUploadOpen(true)}
-                            className="pointer-events-auto bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl font-bold shadow-lg transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
-                        >
-                            <span className="text-xl">📸</span>
-                            上传照片
-                        </button>
-                    )}
+                            <button
+                                onClick={() => setIsUploadOpen(true)}
+                                className="flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-lg sm:rounded-xl bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-[0_4px_15px_rgba(239,68,68,0.3)] hover:shadow-[0_8px_25px_rgba(239,68,68,0.5)] transition-all text-xs sm:text-sm font-black active:scale-95 hover:scale-105 group"
+                            >
+                                <span className="text-sm sm:text-lg group-hover:rotate-12 transition-transform">📸</span>
+                                <span className="hidden sm:inline">上传照片</span>
+                                <span className="inline sm:hidden">上传</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* 右侧：状态/提示 */}
+                <div className="pointer-events-auto hidden lg:block">
+                    <div className="bg-black/20 backdrop-blur-md border border-white/5 px-4 py-2 rounded-2xl text-[10px] text-white/30 font-bold uppercase tracking-widest">
+                        {photos.length} Photos Captured
+                    </div>
                 </div>
             </div>
 

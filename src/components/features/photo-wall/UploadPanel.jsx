@@ -44,8 +44,8 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
       file,  // 传递文件对象
       time,
       thoughts,
-      x: Math.random() * (window.innerWidth - 300) + 50,
-      y: Math.random() * (window.innerHeight - 400) + 50
+      x: Math.random() * (4000 - 350) + 50, // 在4000宽度的画布内随机分布
+      y: Math.random() * (2500 - 450) + 50  // 在2500高度的画布内随机分布
     });
 
     handleClose();

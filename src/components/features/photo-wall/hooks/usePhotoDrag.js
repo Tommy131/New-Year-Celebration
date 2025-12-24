@@ -43,7 +43,9 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
       x: e.clientX - photo.x,
       y: e.clientY - photo.y,
       startX: e.clientX,
-      startY: e.clientY
+      startY: e.clientY,
+      wallX: photo.x,
+      wallY: photo.y
     };
 
     document.addEventListener('mousemove', handleMouseMove);
@@ -67,22 +69,37 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
     }
 
     if (isDragging || hasMoved.current) {
-      let newX = e.clientX - dragStartPos.current.x;
-      let newY = e.clientY - dragStartPos.current.y;
+      // 获取当前画布的缩放比例（从父容器读取）
+      let canvasScale = 1;
+      if (elementRef.current) {
+        const container = elementRef.current.offsetParent;
+        if (container && container.parentElement) {
+          // CanvasZoom 的缩放应用在 canvasRef 上，即 photo-wall 的父级
+          const transform = container.parentElement.style.transform || "";
+          const match = transform.match(/scale\(([^)]+)\)/);
+          if (match) canvasScale = parseFloat(match[1]);
+        }
+      }
+
+      // 计算相对于起始位置的位移，并考虑缩放比例
+      const deltaX = (e.clientX - dragStartPos.current.startX) / canvasScale;
+      const deltaY = (e.clientY - dragStartPos.current.startY) / canvasScale;
+
+      let newX = dragStartPos.current.wallX + deltaX;
+      let newY = dragStartPos.current.wallY + deltaY;
 
       // 边界限制逻辑
       if (elementRef.current) {
         const element = elementRef.current;
         const container = element.offsetParent;
         if (container) {
-          // 获取画布的实际尺寸（考虑缩放）
-          const canvasScale = parseFloat(container.style.transform?.match(/scale\(([^)]+)\)/)?.[1] || 1);
-          const containerW = container.clientWidth / canvasScale;
-          const containerH = container.clientHeight / canvasScale;
+          // 容器宽度/高度就是画布的物理尺寸（4000x2500）
+          const containerW = container.clientWidth;
+          const containerH = container.clientHeight;
           const elementW = element.offsetWidth;
           const elementH = element.offsetHeight;
 
-          // 考虑照片自身缩放后的实际尺寸（transform-origin 默认是 center）
+          // 考虑照片自身缩放后的实际尺寸
           const scale = photo.scale || 1;
           const scaledW = elementW * scale;
           const scaledH = elementH * scale;
@@ -91,7 +108,7 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
           const widthDiff = (scaledW - elementW) / 2;
           const heightDiff = (scaledH - elementH) / 2;
 
-          // 钳制范围：保证缩放后的边缘不超出画布
+          // 钳制范围：保证缩放后的边缘不超出画布边界
           newX = Math.max(widthDiff + 10, Math.min(containerW - elementW - widthDiff - 10, newX));
           newY = Math.max(heightDiff + 10, Math.min(containerH - elementH - heightDiff - 10, newY));
         }
@@ -139,7 +156,9 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
       x: touch.clientX - photo.x,
       y: touch.clientY - photo.y,
       startX: touch.clientX,
-      startY: touch.clientY
+      startY: touch.clientY,
+      wallX: photo.x,
+      wallY: photo.y
     };
 
     // 如果可以取消，拦截默认行为，防止浏览器干扰后续拖拽
@@ -172,18 +191,31 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
     }
 
     if (isDragging || hasMoved.current) {
-      let newX = touch.clientX - dragStartPos.current.x;
-      let newY = touch.clientY - dragStartPos.current.y;
+      // 获取当前画布的缩放比例（从父容器读取）
+      let canvasScale = 1;
+      if (elementRef.current) {
+        const container = elementRef.current.offsetParent;
+        if (container && container.parentElement) {
+          const transform = container.parentElement.style.transform || "";
+          const match = transform.match(/scale\(([^)]+)\)/);
+          if (match) canvasScale = parseFloat(match[1]);
+        }
+      }
+
+      const deltaX = (touch.clientX - dragStartPos.current.startX) / canvasScale;
+      const deltaY = (touch.clientY - dragStartPos.current.startY) / canvasScale;
+
+      let newX = dragStartPos.current.wallX + deltaX;
+      let newY = dragStartPos.current.wallY + deltaY;
 
       // 边界限制逻辑 (Touch)
       if (elementRef.current) {
         const element = elementRef.current;
         const container = element.offsetParent;
         if (container) {
-          // 获取画布的实际尺寸（考虑缩放）
-          const canvasScale = parseFloat(container.style.transform?.match(/scale\(([^)]+)\)/)?.[1] || 1);
-          const containerW = container.clientWidth / canvasScale;
-          const containerH = container.clientHeight / canvasScale;
+          // 容器宽度/高度就是画布的物理尺寸（4000x2500）
+          const containerW = container.clientWidth;
+          const containerH = container.clientHeight;
           const elementW = element.offsetWidth;
           const elementH = element.offsetHeight;
 
