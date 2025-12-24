@@ -54,12 +54,13 @@ export const ChatRoom = ({
   }, [canSendMessage, message, onSendMessage]);
 
   return (
-    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-2xl shadow-xl p-4 border border-white/30 flex flex-col relative overflow-hidden" style={{ minHeight: '300px', maxHeight: '350px' }}>
+    <div className="flex-1 bg-black/20 backdrop-blur-lg rounded-xl sm:rounded-2xl shadow-xl p-2 sm:p-4 border border-white/30 flex flex-col relative overflow-hidden" style={{ minHeight: '250px', maxHeight: '350px' }}>
       {/* Header */}
-      <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
-        <MessageCircle className="w-5 h-5" />
-        全球聊天室
-        <span className="ml-auto text-xs font-normal text-white/60">
+      <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 text-base sm:text-lg font-bold text-white">
+        <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+        <span className="hidden sm:inline">全球聊天室</span>
+        <span className="sm:hidden">聊天</span>
+        <span className="ml-auto text-[10px] sm:text-xs font-normal text-white/60 hidden md:inline">
           与大家分享此刻心情
         </span>
       </div>

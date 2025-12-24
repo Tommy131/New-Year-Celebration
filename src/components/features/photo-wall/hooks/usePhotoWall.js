@@ -204,13 +204,6 @@ export const usePhotoWall = (currentUserId, playCamera) => {
     photoWallService.deleteComment(photoId, commentId);
   };
 
-  // 处理墙点击（上传）
-  const handleWallClick = (e) => {
-    if (e.target.classList.contains('photo-wall') && !hasActiveModal && !isCanvasDragging) {
-      setIsUploadOpen(true);
-    }
-  };
-
   return {
     // 状态
     photos,
@@ -239,8 +232,7 @@ export const usePhotoWall = (currentUserId, playCamera) => {
     violatePhoto,
     likePhoto,
     addComment,
-    deleteComment,
-    handleWallClick
+    deleteComment
   };
 };
 

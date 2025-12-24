@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { MessageSquare, Heart, Clock, Send, X, Calendar, User, ShieldAlert, Trash2, Edit2, Check } from "lucide-react";
-import Image404Placeholder from "./Image404Placeholder";
 import ConfirmModal from "../../ui/common/ConfirmModal";
 import { SecureImage } from "../../ui/common/SecureImage";
 import { filterProfanity } from "../../../utils/profanityFilter";

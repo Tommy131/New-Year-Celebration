@@ -40,12 +40,19 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
   const handleSubmit = () => {
     if (!file) return;
 
+    // 优化照片位置生成：在画布中央区域随机分布
+    // 画布总尺寸：4000x2500
+    // 中央区域：x: 1500-2500 (1000px宽), y: 800-1700 (900px高)
+    // 这样新照片更容易被发现，特别是在移动端
+    const centerX = 1500 + Math.random() * 1000;
+    const centerY = 800 + Math.random() * 900;
+
     onUpload({
       file,  // 传递文件对象
       time,
       thoughts,
-      x: Math.random() * (4000 - 350) + 50, // 在4000宽度的画布内随机分布
-      y: Math.random() * (2500 - 450) + 50  // 在2500高度的画布内随机分布
+      x: centerX,
+      y: centerY
     });
 
     handleClose();
@@ -66,25 +73,25 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
         onClose={handleClose}
         title="上传美好瞬间"
       >
-        <div className="flex flex-col gap-6 py-4">
+        <div className="flex flex-col gap-4 sm:gap-6 py-2 sm:py-4">
           <div
-            className="w-full h-48 border-2 border-dashed border-white/20 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors overflow-hidden relative"
+            className="w-full h-36 sm:h-48 border-2 border-dashed border-white/20 rounded-lg sm:rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors overflow-hidden relative"
             onClick={() => fileInputRef.current?.click()}
           >
             {preview ? (
               <>
                 <img src={preview} alt="Preview" className="w-full h-full object-cover" />
                 <button
-                  className="absolute top-2 right-2 p-1 bg-black/50 rounded-full text-white"
+                  className="absolute top-1.5 sm:top-2 right-1.5 sm:right-2 p-1 bg-black/50 rounded-full text-white"
                   onClick={(e) => { e.stopPropagation(); setPreview(null); setFile(null); }}
                 >
-                  <X size={16} />
+                  <X size={14} className="sm:w-4 sm:h-4" />
                 </button>
               </>
             ) : (
               <>
-                <Upload size={32} className="text-white/40 mb-2" />
-                <span className="text-white/60">点击或拖拽上传照片</span>
+                <Upload size={24} className="sm:w-8 sm:h-8 text-white/40 mb-1 sm:mb-2" />
+                <span className="text-xs sm:text-sm text-white/60">点击或拖拽上传照片</span>
               </>
             )}
             <input
@@ -96,7 +103,7 @@ export default function UploadPanel({ onUpload, isOpen, onOpenChange }) {
             />
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
             <div>
               <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-1 block">拍摄日期</label>
               <input

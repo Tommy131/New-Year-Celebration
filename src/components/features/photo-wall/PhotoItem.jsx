@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, ShieldAlert, ShieldCheck, RotateCcw, RotateCw } from "lucide-react";
-import { Modal } from "../../ui/common/Modal";
+import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, ShieldAlert, ShieldCheck } from "lucide-react";
 import Image404Placeholder from "./Image404Placeholder";
 import ViolationPlaceholder from "./ViolationPlaceholder";
 import { usePhotoDrag } from "./hooks/usePhotoDrag";
@@ -16,10 +15,9 @@ export default function PhotoItem({
   onViolate,
   onView,
   onModalChange,
+  onRotateRequest,
+  onDeleteRequest,
 }) {
-  const [showRotateModal, setShowRotateModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [tempRotation, setTempRotation] = useState(photo.rotate || 0);
   const [imageError, setImageError] = useState(false);
   const [isApplyingNewAnimation, setIsApplyingNewAnimation] = useState(photo.isNew || false);
   const photoItemRef = useRef(null);
@@ -43,24 +41,13 @@ export default function PhotoItem({
     handleTouchMove,
     handleTouchEnd
   } = usePhotoDrag(photo, isOwner, onUpdate, () => {
-    setTempRotation(photo.rotate || 0);
-    setShowRotateModal(true);
+    // 长按触发旋转请求
+    if (onRotateRequest) {
+      onRotateRequest();
+    }
   }, photoItemRef);
 
-  // 通知父组件模态框状态变化
-  React.useEffect(() => {
-    const hasModal = showRotateModal || showDeleteModal;
-    if (onModalChange) {
-      onModalChange(hasModal);
-    }
 
-    // 组件卸载时重置状态
-    return () => {
-      if (onModalChange) {
-        onModalChange(false);
-      }
-    };
-  }, [showRotateModal, showDeleteModal, onModalChange]);
 
   React.useEffect(() => {
     const element = photoItemRef.current;
@@ -78,14 +65,7 @@ export default function PhotoItem({
     };
   }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
-  const handleRotate = (degrees) => {
-    setTempRotation(prev => prev + degrees);
-  };
 
-  const confirmRotation = () => {
-    onUpdate(photo.id, { rotate: tempRotation });
-    setShowRotateModal(false);
-  };
 
   const changeScale = (delta, e) => {
     e.stopPropagation();
@@ -107,12 +87,10 @@ export default function PhotoItem({
 
   const handleDeleteClick = (e) => {
     e.stopPropagation();
-    setShowDeleteModal(true);
-  };
-
-  const confirmDelete = () => {
-    onDelete(photo.id);
-    setShowDeleteModal(false);
+    // 触发删除请求回调
+    if (onDeleteRequest) {
+      onDeleteRequest();
+    }
   };
 
   return (
@@ -211,129 +189,6 @@ export default function PhotoItem({
           )}
         </div>
       </div>
-
-      {/* 旋转模态框 */}
-      {showRotateModal && (
-        <Modal
-          isOpen={showRotateModal}
-          onClose={() => setShowRotateModal(false)}
-          title="调整照片角度"
-        >
-          <div className="flex flex-col items-center gap-6 py-4">
-            {/* 预览区域 */}
-            <div className="relative w-full max-w-md aspect-square bg-black/20 rounded-xl overflow-hidden flex items-center justify-center">
-              <div
-                style={{
-                  transform: `rotate(${tempRotation}deg) scale(${photo.scale || 1})`,
-                  transition: 'transform 0.3s ease'
-                }}
-                className="max-w-full max-h-full"
-              >
-                <img
-                  src={photo.url}
-                  alt={photo.thoughts}
-                  className="max-w-full max-h-full object-contain"
-                  style={{ maxHeight: '400px' }}
-                />
-              </div>
-            </div>
-
-            {/* 旋转角度显示 */}
-            <div className="text-white text-lg font-bold">
-              {tempRotation.toFixed(0)}°
-            </div>
-
-            {/* 旋转滑块 */}
-            <div className="w-full px-6">
-              <input
-                type="range"
-                min="-180"
-                max="180"
-                step="1"
-                value={tempRotation}
-                onChange={(e) => setTempRotation(parseInt(e.target.value))}
-                className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-500"
-                style={{
-                  background: tempRotation > 0
-                    ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) 50%, #ef4444 50%, #ef4444 ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) 100%)`
-                    : tempRotation < 0
-                      ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, #3b82f6 ${50 + (tempRotation / 360) * 100}%, #3b82f6 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 100%)`
-                      : 'rgba(255, 255, 255, 0.1)'
-                }}
-              />
-              <div className="flex justify-between mt-2 text-white/40 text-xs">
-                <span>-180°</span>
-                <span>0°</span>
-                <span>180°</span>
-              </div>
-            </div>
-
-            {/* 快速调节按钮 */}
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => handleRotate(-15)}
-                className="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/20 text-white"
-                title="向左旋转15°"
-              >
-                <RotateCcw size={20} />
-              </button>
-
-              <button
-                onClick={() => setTempRotation(0)}
-                className="bg-white/10 hover:bg-white/20 px-6 py-3 rounded-xl transition-all border border-white/20 text-white font-medium"
-              >
-                还原角度
-              </button>
-
-              <button
-                onClick={() => handleRotate(15)}
-                className="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/20 text-white"
-                title="向右旋转15°"
-              >
-                <RotateCw size={20} />
-              </button>
-            </div>
-
-            {/* 确认按钮 */}
-            <button
-              onClick={confirmRotation}
-              className="w-full bg-gradient-to-r from-red-500 to-orange-500 text-white py-3 rounded-xl font-bold hover:opacity-90 transition-opacity"
-            >
-              确认调整
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {/* 删除确认模态框 */}
-      {showDeleteModal && (
-        <Modal
-          isOpen={showDeleteModal}
-          onClose={() => setShowDeleteModal(false)}
-          title="确认删除"
-          type="error"
-        >
-          <div className="py-4">
-            <p className="text-white/80 mb-6 text-center">
-              确定要删除这张照片吗？此操作无法撤销。
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="flex-1 bg-white/10 hover:bg-white/20 text-white py-3 rounded-xl font-medium transition-all"
-              >
-                取消
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-3 rounded-xl font-bold transition-all"
-              >
-                确认删除
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </>
   );
 }

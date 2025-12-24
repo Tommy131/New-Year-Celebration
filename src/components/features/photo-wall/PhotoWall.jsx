@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React from "react";
 import { FolderOpen } from "lucide-react";
 import UploadPanel from "./UploadPanel";
 import PhotoItem from "./PhotoItem";
 import PhotoViewerModal from "./PhotoViewerModal";
 import PhotoWallTutorial from "./PhotoWallTutorial";
 import PhotoManagementPanel from "./PhotoManagementPanel";
+import PhotoRotateModal from "./PhotoRotateModal";
 import AdminReasonModal from "./AdminReasonModal";
 import CanvasZoom from "./CanvasZoom";
 import ConfirmModal from "../../ui/common/ConfirmModal";
@@ -12,16 +13,30 @@ import { Modal } from "../../ui/common/Modal";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useSound } from "../../../hooks/useSound";
 import { usePhotoWall } from "./hooks/usePhotoWall";
+import { usePhotoWallModals } from "./hooks/usePhotoWallModals";
+import { usePhotoWallHandlers } from "./hooks/usePhotoWallHandlers";
 import "./photoWall.css";
 
+/**
+ * 照片墙主组件
+ * 职责：UI渲染和组件组合，不包含业务逻辑
+ */
 export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, onFocusPhotoComplete }) {
-    const { username, userUuid, role } = useAuth();
-    const currentUserId = username; // Keeping username as currentUserId for photo ownership checks
-    const { playCamera } = useSound();
-
+    // ==================== 认证和权限 ====================
+    const { username, role } = useAuth();
+    const currentUserId = username;
     const isAdmin = role === 'admin' || role === 'root';
 
-    // 使用自定义hook管理所有状态和逻辑
+    // ==================== 音效 ====================
+    const { playCamera } = useSound();
+
+    // ==================== 画布引用 ====================
+    const canvasRef = React.useRef(null);
+
+    // ==================== 画布拖拽状态 ====================
+    const [isCanvasDragging, setIsCanvasDragging] = React.useState(false);
+
+    // ==================== 照片墙核心状态 ====================
     const {
         photos,
         activePhoto,
@@ -33,7 +48,6 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
         setActivePhoto,
         setIsUploadOpen,
         setHasActiveModal,
-        setIsCanvasDragging,
         setCanvasScale,
         setHighlightedPhotoId,
         addPhoto,
@@ -42,98 +56,96 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
         violatePhoto,
         likePhoto,
         addComment,
-        deleteComment,
-        handleWallClick,
-        photoItemRef
+        deleteComment
     } = usePhotoWall(currentUserId, playCamera);
 
-    // Sync photos with parent if needed
+    // ==================== 模态框状态管理 ====================
+    const {
+        isManagementOpen,
+        reasonModal,
+        confirmModal,
+        errorModal,
+        rotateModal,
+        photoDeleteModal,
+        openManagement,
+        closeManagement,
+        openDeleteReasonModal,
+        openViolateReasonModal,
+        closeReasonModal,
+        openConfirmModal,
+        closeConfirmModal,
+        openErrorModal,
+        closeErrorModal,
+        openRotateModal,
+        closeRotateModal,
+        updateRotation,
+        openPhotoDeleteModal,
+        closePhotoDeleteModal
+    } = usePhotoWallModals();
+
+    // ==================== 事件处理器 ====================
+    const {
+        handlePhotoUpload,
+        handlePhotoDelete,
+        handlePhotoViolate,
+        handleReasonConfirm,
+        handlePhotoUpdate,
+        handlePhotoLike,
+        handleCommentAdd,
+        handleCommentDelete,
+        handlePhotoView,
+        handleWallClick,
+        handlePhotoRotateRequest,
+        handleRotationChange,
+        handleRotationConfirm,
+        handlePhotoDeleteRequest,
+        handlePhotoDeleteConfirm
+    } = usePhotoWallHandlers({
+        photos,
+        currentUserId,
+        isAdmin,
+        canvasScale,
+        addPhoto,
+        updatePhoto,
+        deletePhoto,
+        violatePhoto,
+        likePhoto,
+        addComment,
+        deleteComment,
+        setActivePhoto,
+        openDeleteReasonModal,
+        openViolateReasonModal,
+        closeReasonModal,
+        openConfirmModal,
+        openErrorModal,
+        setIsUploadOpen,
+        openRotateModal,
+        openPhotoDeleteModal,
+        closeRotateModal,
+        closePhotoDeleteModal,
+        updateRotation
+    });
+
+    // ==================== 副作用：同步照片到父组件 ====================
     React.useEffect(() => {
         if (onPhotosSync) {
             onPhotosSync(photos);
         }
     }, [photos, onPhotosSync]);
 
-    // Handle focus from external sources (like UserInspectModal)
+    // ==================== 副作用：处理外部焦点请求 ====================
     React.useEffect(() => {
         if (focusPhotoId) {
             const photo = photos.find(p => p.id === focusPhotoId);
             if (photo) {
                 setActivePhoto(photo);
-                // Clear focus request
                 if (onFocusPhotoComplete) onFocusPhotoComplete();
             }
         }
     }, [focusPhotoId, photos, setActivePhoto, onFocusPhotoComplete]);
 
-    const [isManagementOpen, setIsManagementOpen] = useState(false);
-    const [reasonModal, setReasonModal] = useState({
-        isOpen: false,
-        type: null,
-        targetPhotos: []
-    });
-    const [confirmModal, setConfirmModal] = useState({
-        isOpen: false,
-        title: "",
-        message: "",
-        onConfirm: null
-    });
-    const [errorModal, setErrorModal] = useState({
-        isOpen: false,
-        title: "",
-        message: ""
-    });
 
-    const handlePhotoDelete = (photoOrPhotos) => {
-        const targets = Array.isArray(photoOrPhotos) ? photoOrPhotos : [photoOrPhotos];
-        if (targets.length === 0) return;
-
-        // 管理员删除他人照片，或删除违规照片，需要填写理由
-        const needsReason = isAdmin && targets.some(p => p.userId !== currentUserId || p.isViolated);
-
-        if (needsReason) {
-            setReasonModal({ isOpen: true, type: 'delete', targetPhotos: targets });
-        } else {
-            setConfirmModal({
-                isOpen: true,
-                title: targets.length > 1 ? `确定删除选中的 ${targets.length} 张照片？` : "确定删除照片？",
-                message: "删除后照片将无法找回，所有人的点赞和评论也会一并消失哦。",
-                onConfirm: () => targets.forEach(p => deletePhoto(p.id))
-            });
-        }
-    };
-
-    const handlePhotoViolate = (photo) => {
-        if (photo.isViolated) {
-            violatePhoto(photo.id, false);
-        } else {
-            setReasonModal({ isOpen: true, type: 'violate', targetPhoto: photo });
-        }
-    };
-
-    const handleReasonConfirm = (reason) => {
-        const { type, targetPhotos, targetPhoto } = reasonModal;
-        if (type === 'delete' && targetPhotos) {
-            targetPhotos.forEach(p => deletePhoto(p.id, reason));
-        } else if (type === 'violate' && targetPhoto) {
-            violatePhoto(targetPhoto.id, true, reason);
-        }
-        setReasonModal({ isOpen: false, type: null, targetPhotos: [], targetPhoto: null });
-    };
-
-    const handleAddPhoto = async (photoData) => {
-        try {
-            await addPhoto(photoData);
-            // 无感上传，不提示重复信息
-        } catch (error) {
-            setErrorModal({
-                isOpen: true,
-                title: "上传失败",
-                message: "抱歉，由于服务器繁忙或网络波动，照片未能成功上传。请稍后再试。"
-            });
-        }
-    };
-
+    // ==================== UI渲染 ====================
     return (
         <div className="photo-wall-container">
             {/* 顶部悬浮操作中心 */}
@@ -158,7 +170,7 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                         {/* 按钮组 */}
                         <div className="flex items-center gap-1.5 sm:gap-2">
                             <button
-                                onClick={() => setIsManagementOpen(true)}
+                                onClick={openManagement}
                                 className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-all text-xs sm:text-sm font-bold border border-white/5 active:scale-95 group"
                                 title="管理我的照片"
                             >
@@ -186,45 +198,54 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                 </div>
             </div>
 
+            {/* 上传面板 */}
             <UploadPanel
-                onUpload={handleAddPhoto}
+                onUpload={handlePhotoUpload}
                 currentUserId={currentUserId}
                 isOpen={isUploadOpen}
                 onOpenChange={setIsUploadOpen}
             />
 
+            {/* 照片管理面板 */}
             <PhotoManagementPanel
                 isOpen={isManagementOpen}
-                onClose={() => setIsManagementOpen(false)}
+                onClose={closeManagement}
                 photos={photos}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
                 onDelete={handlePhotoDelete}
                 onViolate={handlePhotoViolate}
-                onViewPhoto={setActivePhoto}
+                onViewPhoto={handlePhotoView}
                 highlightedPhotoId={highlightedPhotoId}
                 setHighlightedPhotoId={setHighlightedPhotoId}
             />
 
+            {/* 管理员理由输入模态框 */}
             <AdminReasonModal
                 isOpen={reasonModal.isOpen}
-                onClose={() => setReasonModal({ isOpen: false, type: null, targetPhotos: [] })}
-                onConfirm={handleReasonConfirm}
-                title={reasonModal.type === 'delete' ? (reasonModal.targetPhotos.length > 1 ? `确定批量删除这 ${reasonModal.targetPhotos.length} 张照片？` : "确定删除该照片？") : "标记为违规内容？"}
+                onClose={closeReasonModal}
+                onConfirm={(reason) => handleReasonConfirm(reason, reasonModal)}
+                title={reasonModal.type === 'delete'
+                    ? (reasonModal.targetPhotos.length > 1
+                        ? `确定批量删除这 ${reasonModal.targetPhotos.length} 张照片？`
+                        : "确定删除该照片？")
+                    : "标记为违规内容？"}
                 statusLabel={reasonModal.type === 'delete' ? "彻底删除" : "内容封禁"}
             />
 
+            {/* 确认模态框 */}
             <ConfirmModal
                 isOpen={confirmModal.isOpen}
-                onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+                onClose={closeConfirmModal}
                 onConfirm={confirmModal.onConfirm}
                 title={confirmModal.title}
                 message={confirmModal.message}
             />
 
+            {/* 错误提示模态框 */}
             <Modal
                 isOpen={errorModal.isOpen}
-                onClose={() => setErrorModal(prev => ({ ...prev, isOpen: false }))}
+                onClose={closeErrorModal}
                 title={errorModal.title}
                 message={errorModal.message}
                 type="error"
@@ -235,7 +256,12 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                 onDraggingChange={setIsCanvasDragging}
                 onScaleChange={setCanvasScale}
             >
-                <div className="photo-wall" onClick={handleWallClick}>
+                <div
+                    ref={canvasRef}
+                    className="photo-wall"
+                    onClick={(e) => handleWallClick(e, hasActiveModal, isCanvasDragging, canvasRef.current)}
+                >
+                    {/* 空状态提示 */}
                     {photos.length === 0 && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                             <div className="text-8xl mb-4 opacity-10 grayscale">🖼️</div>
@@ -243,6 +269,7 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                         </div>
                     )}
 
+                    {/* 照片列表 */}
                     {photos.map(photo => (
                         <PhotoItem
                             key={photo.id}
@@ -250,29 +277,74 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                             isOwner={photo.userId === currentUserId || isAdmin}
                             isAdmin={isAdmin}
                             isHighlighted={highlightedPhotoId === photo.id}
-                            onUpdate={updatePhoto}
+                            onUpdate={handlePhotoUpdate}
                             onDelete={() => handlePhotoDelete(photo)}
                             onViolate={() => handlePhotoViolate(photo)}
-                            onView={() => setActivePhoto(photo)}
+                            onView={() => handlePhotoView(photo)}
                             onModalChange={setHasActiveModal}
+                            onRotateRequest={() => handlePhotoRotateRequest(photo)}
+                            onDeleteRequest={() => handlePhotoDeleteRequest(photo)}
                         />
                     ))}
                 </div>
             </CanvasZoom>
 
+            {/* 照片查看器模态框 */}
             {activePhoto && (
                 <PhotoViewerModal
                     photo={activePhoto}
                     onClose={() => setActivePhoto(null)}
-                    onLike={likePhoto}
-                    onAddComment={addComment}
-                    onDeleteComment={deleteComment}
+                    onLike={handlePhotoLike}
+                    onAddComment={handleCommentAdd}
+                    onDeleteComment={handleCommentDelete}
                     onDeletePhoto={() => handlePhotoDelete(activePhoto)}
-                    onUpdatePhoto={updatePhoto}
+                    onUpdatePhoto={handlePhotoUpdate}
                     currentUserId={currentUserId}
                     isAdmin={isAdmin}
                     onInspectUser={onInspectUser}
                 />
+            )}
+
+            {/* 照片旋转模态框（全局渲染） */}
+            {rotateModal.isOpen && rotateModal.photo && (
+                <PhotoRotateModal
+                    photo={rotateModal.photo}
+                    tempRotation={rotateModal.tempRotation}
+                    onRotate={handleRotationChange}
+                    onConfirm={() => handleRotationConfirm(rotateModal.photo, rotateModal.tempRotation)}
+                    onClose={closeRotateModal}
+                    onRotationChange={(rotation) => updateRotation(rotation)}
+                />
+            )}
+
+            {/* 照片删除确认模态框（全局渲染） */}
+            {photoDeleteModal.isOpen && photoDeleteModal.photo && (
+                <Modal
+                    isOpen={photoDeleteModal.isOpen}
+                    onClose={closePhotoDeleteModal}
+                    title="确认删除"
+                    type="error"
+                >
+                    <div className="py-4">
+                        <p className="text-white/80 mb-6 text-center">
+                            确定要删除这张照片吗？此操作无法撤销。
+                        </p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={closePhotoDeleteModal}
+                                className="flex-1 bg-white/10 hover:bg-white/20 text-white py-3 rounded-xl font-medium transition-all"
+                            >
+                                取消
+                            </button>
+                            <button
+                                onClick={() => handlePhotoDeleteConfirm(photoDeleteModal.photo)}
+                                className="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-3 rounded-xl font-bold transition-all"
+                            >
+                                确认删除
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
             )}
 
             {/* 使用引导 */}

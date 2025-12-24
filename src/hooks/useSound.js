@@ -28,7 +28,7 @@ export const useSound = () => {
     const playNice = useCallback((options) => play('NICE', options), [play]);
     const playHeartbeat = useCallback((options) => play('HEARTBEAT', options), [play]);
     const playCountdown = useCallback((options) => play('COUNTDOWN', options), [play]);
-    const playCamera = useCallback((options) => play('CAMERA_SHUTTER', options), [play]);
+    const playCamera = useCallback((options) => play('CAMERA_SHUTTER', {volume: 1, ...options}), [play]);
 
     return {
         play,

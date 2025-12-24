@@ -26,7 +26,6 @@ import { useTime } from '../../hooks/useTime';
 import { useMessages } from '../../hooks/useMessages';
 import { useWishes } from '../../hooks/useWishes';
 import { useOnlineCount } from '../../hooks/useOnlineCount';
-import { soundManager } from '../../services/soundManager';
 
 export const AppShell = ({
     username,

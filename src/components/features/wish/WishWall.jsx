@@ -33,12 +33,13 @@ export const WishWall = ({
   }, [wishInput, onSendWish]);
 
   return (
-    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-2xl shadow-2xl p-4 border border-pink-500/30 flex flex-col overflow-hidden" style={{ minHeight: '300px', maxHeight: '350px' }}>
+    <div className="flex-1 bg-gradient-to-br from-pink-900/40 to-purple-900/40 backdrop-blur-xl rounded-xl sm:rounded-2xl shadow-2xl p-2 sm:p-4 border border-pink-500/30 flex flex-col overflow-hidden" style={{ minHeight: '250px', maxHeight: '350px' }}>
       {/* Header */}
-      <div className="flex items-center gap-2 mb-3 text-lg font-bold text-white">
-        <Heart className="w-5 h-5 text-pink-400 fill-pink-400" />
-        新年祝福墙
-        <span className="ml-auto text-xs font-normal text-pink-200/60">
+      <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 text-base sm:text-lg font-bold text-white">
+        <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-pink-400 fill-pink-400" />
+        <span className="hidden sm:inline">新年祝福墙</span>
+        <span className="sm:hidden">祝福</span>
+        <span className="ml-auto text-[10px] sm:text-xs font-normal text-pink-200/60">
           每人仅限一次 ✨
         </span>
       </div>
