@@ -1,85 +1,38 @@
 import React, { useRef, useEffect } from 'react';
 import { useSound } from '../../../hooks/useSound';
 
-class Firework {
-  constructor(sx, sy, tx, ty) {
-    this.x = sx;
-    this.y = sy;
-    this.sx = sx;
-    this.sy = sy;
-    this.tx = tx;
-    this.ty = ty;
-    this.distanceToTarget = Math.sqrt((tx - sx) ** 2 + (ty - sy) ** 2);
-    this.distanceTraveled = 0;
-    this.coordinates = [];
-    this.coordinateCount = 3;
-    while (this.coordinateCount--) {
-      this.coordinates.push([this.x, this.y]);
-    }
-    this.angle = Math.atan2(ty - sy, tx - sx);
-    this.speed = 2;
-    this.acceleration = 1.05;
-    this.brightness = Math.random() * 50 + 50;
-    this.targetRadius = 1;
-  }
-
-  update(index, fireworks, createParticles) {
-    this.coordinates.pop();
-    this.coordinates.unshift([this.x, this.y]);
-
-    if (this.targetRadius < 8) {
-      this.targetRadius += 0.3;
-    } else {
-      this.targetRadius = 1;
-    }
-
-    this.speed *= this.acceleration;
-
-    const vx = Math.cos(this.angle) * this.speed;
-    const vy = Math.sin(this.angle) * this.speed;
-    this.distanceTraveled = Math.sqrt((this.x - this.sx) ** 2 + (this.y - this.sy) ** 2);
-
-    if (this.distanceTraveled >= this.distanceToTarget) {
-      createParticles(this.tx, this.ty);
-      fireworks.splice(index, 1);
-    } else {
-      this.x += vx;
-      this.y += vy;
-    }
-  }
-
-  draw(ctx) {
-    ctx.beginPath();
-    ctx.moveTo(this.coordinates[this.coordinates.length - 1][0],
-      this.coordinates[this.coordinates.length - 1][1]);
-    ctx.lineTo(this.x, this.y);
-    ctx.strokeStyle = `hsl(${Math.random() * 360}, 100%, ${this.brightness}%)`;
-    ctx.stroke();
-  }
-}
+/**
+ * 核心烟花引擎 - 增强版
+ * 模拟真实的重力、阻力、风力以及化学焰火的发光特性
+ */
 
 class Particle {
-  constructor(x, y) {
+  constructor(x, y, hue) {
     this.x = x;
     this.y = y;
-    this.coordinates = [];
-    this.coordinateCount = 5;
-    while (this.coordinateCount--) {
-      this.coordinates.push([this.x, this.y]);
-    }
+    // 轨迹存储，用于渲染拖尾
+    this.coords = [];
+    this.coordCount = 5;
+    while (this.coordCount--) this.coords.push([this.x, this.y]);
+
+    // 物理属性
     this.angle = Math.random() * Math.PI * 2;
-    this.speed = Math.random() * 10 + 1;
+    this.speed = Math.random() * 10 + 2;
     this.friction = 0.95;
-    this.gravity = 1;
-    this.hue = Math.random() * 360;
+    this.gravity = 1.2;
+
+    // 视觉属性
+    this.hue = hue + (Math.random() * 40 - 20); // 颜色轻微偏移
     this.brightness = Math.random() * 50 + 50;
     this.alpha = 1;
-    this.decay = Math.random() * 0.03 + 0.01;
+    this.decay = Math.random() * 0.015 + 0.015;
+    this.twinkle = Math.random() > 0.8; // 部分粒子会闪烁
   }
 
   update(index, particles) {
-    this.coordinates.pop();
-    this.coordinates.unshift([this.x, this.y]);
+    this.coords.pop();
+    this.coords.unshift([this.x, this.y]);
+
     this.speed *= this.friction;
     this.x += Math.cos(this.angle) * this.speed;
     this.y += Math.sin(this.angle) * this.speed + this.gravity;
@@ -92,10 +45,60 @@ class Particle {
 
   draw(ctx) {
     ctx.beginPath();
-    ctx.moveTo(this.coordinates[this.coordinates.length - 1][0],
-      this.coordinates[this.coordinates.length - 1][1]);
+    ctx.moveTo(this.coords[this.coords.length - 1][0], this.coords[this.coords.length - 1][1]);
     ctx.lineTo(this.x, this.y);
-    ctx.strokeStyle = `hsla(${this.hue}, 100%, ${this.brightness}%, ${this.alpha})`;
+
+    // 如果是闪烁粒子，增加亮度跳变
+    const b = this.twinkle ? (Math.random() > 0.5 ? 100 : this.brightness) : this.brightness;
+    ctx.strokeStyle = `hsla(${this.hue}, 100%, ${b}%, ${this.alpha})`;
+    ctx.lineWidth = 1 + Math.random();
+    ctx.stroke();
+  }
+}
+
+class Rocket {
+  constructor(canvasWidth, canvasHeight) {
+    this.x = Math.random() * canvasWidth;
+    this.y = canvasHeight;
+    this.targetX = Math.random() * canvasWidth;
+    this.targetY = Math.random() * (canvasHeight / 2);
+    this.distanceToTarget = Math.sqrt((this.targetX - this.x) ** 2 + (this.targetY - this.y) ** 2);
+    this.distanceTraveled = 0;
+
+    this.coords = [];
+    this.coordCount = 3;
+    while (this.coordCount--) this.coords.push([this.x, this.y]);
+
+    this.angle = Math.atan2(this.targetY - this.y, this.targetX - this.x);
+    this.speed = 2;
+    this.acceleration = 1.05;
+    this.hue = Math.random() * 360;
+  }
+
+  update(index, rockets, createParticles) {
+    this.coords.pop();
+    this.coords.unshift([this.x, this.y]);
+
+    this.speed *= this.acceleration;
+    const vx = Math.cos(this.angle) * this.speed;
+    const vy = Math.sin(this.angle) * this.speed;
+    this.distanceTraveled = Math.sqrt((this.x - this.coords[0][0]) ** 2 + (this.y - this.coords[0][1]) ** 2);
+
+    const dist = Math.sqrt((this.x - this.targetX) ** 2 + (this.y - this.targetY) ** 2);
+    if (dist < 10 || this.y < this.targetY) {
+      createParticles(this.targetX, this.targetY, this.hue);
+      rockets.splice(index, 1);
+    } else {
+      this.x += vx;
+      this.y += vy;
+    }
+  }
+
+  draw(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(this.coords[this.coords.length - 1][0], this.coords[this.coords.length - 1][1]);
+    ctx.lineTo(this.x, this.y);
+    ctx.strokeStyle = `hsla(${this.hue}, 100%, 50%, 0.8)`;
     ctx.stroke();
   }
 }
@@ -109,30 +112,57 @@ export const Fireworks = ({ showFireworks }) => {
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
 
-    const fireworks = [];
+    const setCanvasSize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+
+    setCanvasSize();
+    window.addEventListener('resize', setCanvasSize);
+
+    const rockets = [];
     const particles = [];
 
-    const createParticles = (x, y) => {
-      let particleCount = 50;
-      playFireworks({ volume: 0.2 + Math.random() * 0.3 }); // 烟花爆炸声，随机音量增加真实感
-      while (particleCount--) {
-        particles.push(new Particle(x, y));
+    const createParticles = (x, y, hue) => {
+      // 随机决定爆炸模式
+      const pattern = Math.random();
+      let count = 80 + Math.floor(Math.random() * 50);
+
+      playFireworks({ volume: 0.3 + Math.random() * 0.4 });
+
+      if (pattern > 0.8) {
+        // 双层圆环模式
+        for (let i = 0; i < count; i++) {
+          const p = new Particle(x, y, hue);
+          if (i % 2 === 0) p.speed *= 0.5; // 内圈
+          particles.push(p);
+        }
+      } else if (pattern > 0.6) {
+        // 喷薄模式 (向上方散射)
+        for (let i = 0; i < count; i++) {
+          const p = new Particle(x, y, hue);
+          p.angle = -Math.PI / 2 + (Math.random() * 1.5 - 0.75);
+          p.speed = Math.random() * 15 + 5;
+          particles.push(p);
+        }
+      } else {
+        // 经典球星爆炸
+        while (count--) particles.push(new Particle(x, y, hue));
       }
     };
 
     const loop = () => {
+      // 拖尾残留效果：使用 destination-out 实现半透明覆盖，产生光晕感
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // 调小 alpha 值会产生更长的拖尾
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'lighter'; // 叠加模式让烟火中心更亮
 
-      let i = fireworks.length;
+      let i = rockets.length;
       while (i--) {
-        fireworks[i].draw(ctx);
-        fireworks[i].update(i, fireworks, createParticles);
+        rockets[i].draw(ctx);
+        rockets[i].update(i, rockets, createParticles);
       }
 
       let j = particles.length;
@@ -141,13 +171,9 @@ export const Fireworks = ({ showFireworks }) => {
         particles[j].update(j, particles);
       }
 
-      if (Math.random() < 0.05) {
-        fireworks.push(new Firework(
-          canvas.width / 2,
-          canvas.height,
-          Math.random() * canvas.width,
-          Math.random() * canvas.height / 2
-        ));
+      // 控制自动发射频率
+      if (Math.random() < 0.04) {
+        rockets.push(new Rocket(canvas.width, canvas.height));
       }
 
       animationId = requestAnimationFrame(loop);
@@ -155,7 +181,10 @@ export const Fireworks = ({ showFireworks }) => {
 
     let animationId = requestAnimationFrame(loop);
 
-    return () => cancelAnimationFrame(animationId);
+    return () => {
+      cancelAnimationFrame(animationId);
+      window.removeEventListener('resize', setCanvasSize);
+    };
   }, [showFireworks]);
 
   if (!showFireworks) return null;
@@ -163,7 +192,9 @@ export const Fireworks = ({ showFireworks }) => {
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-50"
+      className="fixed inset-0 pointer-events-none z-50 mix-blend-screen"
+      style={{ filter: 'blur(0.5px) contrast(1.2)' }} // 增加轻微模糊和对比度，模拟真实感
     />
   );
 };
+
