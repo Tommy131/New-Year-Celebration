@@ -161,7 +161,7 @@ export class PhotoWallBusiness {
       return;
     }
 
-    await photoWallService.deletePhoto(photoId, photo.url, reason);
+    await photoWallService.deletePhoto(photoId, reason);
     logger.log('📸 照片删除成功:', photoId);
   }
 
@@ -175,7 +175,7 @@ export class PhotoWallBusiness {
     if (!photos || photos.length === 0) return;
 
     const deletePromises = photos.map(photo =>
-      photoWallService.deletePhoto(photo.id, photo.url, reason)
+      photoWallService.deletePhoto(photo.id, reason)
     );
 
     await Promise.all(deletePromises);

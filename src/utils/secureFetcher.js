@@ -12,16 +12,19 @@ export const fetchSecureImage = async (originalUrl) => {
     }
 
     // 2. 提取相对路径
-    // 如果原始 URL 包含 /uploads/photos/，取其后的完整相对路径 (支持嵌套目录)
-    const uploadPrefix = '/uploads/photos/';
+    const newPrefix = '/api/secure/photos/';
     let relativePath;
-    const prefixIndex = originalUrl.indexOf(uploadPrefix);
 
-    if (prefixIndex !== -1) {
-        relativePath = originalUrl.substring(prefixIndex + uploadPrefix.length);
+    if (originalUrl.includes(newPrefix)) {
+        relativePath = originalUrl.substring(originalUrl.indexOf(newPrefix) + newPrefix.length);
     } else {
-        // 退回逻辑：仅取最后的文件名
-        relativePath = originalUrl.split('/').pop();
+        // 尝试从路径中抓取最后两个部分 (id/filename)
+        const parts = originalUrl.split('/');
+        if (parts.length >= 2) {
+            relativePath = `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
+        } else {
+            relativePath = originalUrl.split('/').pop() || '';
+        }
     }
 
     if (!relativePath) return originalUrl;

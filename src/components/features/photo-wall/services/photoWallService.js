@@ -3,6 +3,28 @@ import { SOCKET_URL } from '../../../../services/socket';
 import { logger } from '../../../../utils/logger';
 
 /**
+ * 生成UUID（兼容版本）
+ * 优先使用 crypto.randomUUID，降级使用自定义实现
+ */
+function generateUUID() {
+  // 方法1: 尝试使用原生 crypto.randomUUID
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    try {
+      return crypto.randomUUID();
+    } catch (e) {
+      logger.warn('[PhotoWall] crypto.randomUUID failed, using fallback');
+    }
+  }
+
+  // 方法2: 降级方案 - RFC4122 v4 UUID
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+/**
  * 照片墙Socket服务
  */
 class PhotoWallService {
@@ -22,8 +44,8 @@ class PhotoWallService {
       let uploadData;
 
        if (checkResult.exists) {
-         // MD5 已存在，直接复用
-         logger.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
+         // MD5 已存在，直接复用上传记录
+         logger.log('[PhotoWall] Photo already exists, reusing upload:', checkResult.uploadId);
          uploadData = checkResult;
        } else {
          // MD5 不存在，上传新文件
@@ -59,12 +81,23 @@ class PhotoWallService {
          }
 
          uploadData = await response.json();
-         logger.log('[PhotoWall] Upload successful:', uploadData.photoId);
+         logger.log('[PhotoWall] Upload successful:', uploadData.uploadId);
        }
 
-       // 3. 通过Socket保存照片信息（发送完整的元数据）
+       // 3. 生成新的照片ID（用于前端唯一标识）
+       const photoId = generateUUID();
+
+       // 4. 通过Socket保存照片信息（发送完整的元数据）
        socketEventManager.emit('upload_photo', {
-         ...uploadData,
+         photoId: photoId,  // 新生成的照片ID
+         uploadId: uploadData.uploadId,  // 上传记录ID
+         photoDir: uploadData.photoDir,
+         originalFilename: uploadData.originalFilename,
+         originalSize: uploadData.originalSize,
+         originalWidth: uploadData.originalWidth,
+         originalHeight: uploadData.originalHeight,
+         originalFormat: uploadData.originalFormat,
+         files: uploadData.files,
          time,
          thoughts,
          x,
@@ -78,6 +111,7 @@ class PhotoWallService {
       throw error;
     }
   }
+
 
   /**
    * 计算文件哈希（兼容版本）
@@ -142,18 +176,25 @@ class PhotoWallService {
    * 检查 MD5 是否已存在
    */
   async checkPhotoMD5(md5) {
+    // 使用唯一的 key 防止并发冲突
+    const requestKey = `md5_check_${Math.random().toString(36).substr(2, 9)}`;
+
     return new Promise((resolve) => {
       const timeout = setTimeout(() => {
+        socketEventManager.off('md5_check_result', requestKey);
         resolve({ exists: false });
       }, 5000); // 5秒超时
 
       const handler = (result) => {
+        // 校验 MD5 是否匹配，防止并发请求时收错结果
+        if (result.md5 && result.md5 !== md5) return;
+
         clearTimeout(timeout);
-        socketEventManager.off('md5_check_result', handler);
+        socketEventManager.off('md5_check_result', requestKey);
         resolve(result);
       };
 
-      socketEventManager.on('md5_check_result', handler);
+      socketEventManager.on('md5_check_result', handler, requestKey);
       socketEventManager.emit('check_photo_md5', { md5 });
     });
   }
@@ -168,9 +209,10 @@ class PhotoWallService {
   /**
    * 删除照片
    */
-  deletePhoto(id, url, reason) {
-    socketEventManager.emit('delete_photo', { id, url, reason });
+  deletePhoto(id, reason) {
+    socketEventManager.emit('delete_photo', { id, reason });
   }
+
 
   /**
    * 标记违规 (管理员)

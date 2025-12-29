@@ -178,7 +178,7 @@ export const usePhotoWall = (currentUserId, playCamera) => {
     const photo = photos.find(p => p.id === id);
     if (photo) {
       // 发送到服务器（会自动广播）
-      photoWallService.deletePhoto(id, photo.url, reason);
+      photoWallService.deletePhoto(id, reason);
     }
   };
 

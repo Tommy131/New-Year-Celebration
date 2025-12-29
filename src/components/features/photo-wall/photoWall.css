@@ -26,7 +26,7 @@
   user-select: none;
   z-index: 10;
   padding: 12px;
-  padding-bottom: 40px; /* 为polaroid底部留出空间 */
+  padding-bottom: 5px; /* 为polaroid底部留出空间 */
   background: linear-gradient(145deg, #ffffff, #f0f0f0);
   box-shadow:
     0 4px 6px rgba(0,0,0,0.1),
@@ -69,7 +69,6 @@
 .polaroid {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   position: relative;
 }
 
