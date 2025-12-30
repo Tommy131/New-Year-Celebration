@@ -226,9 +226,9 @@ className="px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs"
 - PWA 集成
 
 ### 4. **更多响应式**
-- PhotoViewerModal 移动端优化
-- PhotoItem 移动端交互优化
-- CanvasZoom 触摸手势支持
+- ✅ PhotoViewerModal 移动端优化
+- ✅ PhotoItem 移动端交互优化 (点击切换、长按查看详情)
+- ✅ CanvasZoom 触摸手势支持 (拖拽、双指缩放)
 
 ## 总结
 

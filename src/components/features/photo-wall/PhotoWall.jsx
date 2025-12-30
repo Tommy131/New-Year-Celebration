@@ -35,6 +35,7 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
 
     // ==================== 画布拖拽状态 ====================
     const [isCanvasDragging, setIsCanvasDragging] = React.useState(false);
+    const [canvasPosition, setCanvasPosition] = React.useState({ x: 0, y: 0 });
 
     // ==================== 照片墙核心状态 ====================
     const {
@@ -94,7 +95,6 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
         handleCommentAdd,
         handleCommentDelete,
         handlePhotoView,
-        handleWallClick,
         handlePhotoRotateRequest,
         handleRotationChange,
         handleRotationAdjust,
@@ -106,6 +106,8 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
         currentUserId,
         isAdmin,
         canvasScale,
+        canvasPosition,
+        canvasRef,
         addPhoto,
         updatePhoto,
         deletePhoto,
@@ -256,17 +258,17 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
             <CanvasZoom
                 onDraggingChange={setIsCanvasDragging}
                 onScaleChange={setCanvasScale}
+                onPositionChange={setCanvasPosition}
             >
                 <div
                     ref={canvasRef}
                     className="photo-wall"
-                    onClick={(e) => handleWallClick(e, hasActiveModal, isCanvasDragging, canvasRef.current)}
                 >
                     {/* 空状态提示 */}
                     {photos.length === 0 && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                             <div className="text-8xl mb-4 opacity-10 grayscale">🖼️</div>
-                            <p className="text-white/20 text-lg font-medium">时光墙还是空的，点击空白处上传第一张照片吧</p>
+                            <p className="text-white/20 text-lg font-medium">时光墙还是空的，点击上方「上传照片」按钮开始吧</p>
                         </div>
                     )}
 

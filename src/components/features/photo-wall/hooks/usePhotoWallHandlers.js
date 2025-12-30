@@ -11,6 +11,8 @@ export const usePhotoWallHandlers = ({
   currentUserId,
   isAdmin,
   canvasScale,
+  canvasPosition,
+  canvasRef,
 
   // 业务操作
   addPhoto,
@@ -35,18 +37,22 @@ export const usePhotoWallHandlers = ({
   closePhotoDeleteModal,
   updateRotation
 }) => {
-  // 保存点击位置的ref
-  const clickPositionRef = useRef({ x: 0, y: 0 });
 
   /**
    * 处理照片上传
    */
   const handlePhotoUpload = useCallback(async (photoData) => {
-    // 使用保存的点击位置
+    // 计算屏幕中心点对应的画布坐标
+    const centerPosition = PhotoWallBusiness.calculateScreenCenterPosition(
+      canvasRef.current,
+      canvasScale,
+      canvasPosition
+    );
+
     const uploadData = {
       ...photoData,
-      x: clickPositionRef.current.x,
-      y: clickPositionRef.current.y
+      x: centerPosition.x,
+      y: centerPosition.y
     };
 
     const result = await PhotoWallBusiness.handlePhotoUpload(uploadData, photos);
@@ -64,7 +70,7 @@ export const usePhotoWallHandlers = ({
         openErrorModal('上传失败', result.message);
       }
     }
-  }, [photos, setIsUploadOpen, openErrorModal]);
+  }, [photos, setIsUploadOpen, openErrorModal, canvasRef, canvasScale, canvasPosition]);
 
   /**
    * 处理照片删除
@@ -176,24 +182,6 @@ export const usePhotoWallHandlers = ({
   }, [setActivePhoto]);
 
   /**
-   * 处理墙面点击（上传）
-   */
-  const handleWallClick = useCallback((e, hasActiveModal, isCanvasDragging, canvasElement) => {
-    if (!e.target.classList.contains('photo-wall')) return;
-
-    if (PhotoWallBusiness.canClickWallToUpload(hasActiveModal, isCanvasDragging)) {
-      // 计算并保存点击位置
-      clickPositionRef.current = PhotoWallBusiness.calculateClickPosition(
-        e,
-        canvasElement,
-        canvasScale
-      );
-
-      setIsUploadOpen(true);
-    }
-  }, [setIsUploadOpen, canvasScale]);
-
-  /**
    * 处理照片旋转请求（从PhotoItem触发）
    */
   const handlePhotoRotateRequest = useCallback((photo) => {
@@ -247,7 +235,6 @@ export const usePhotoWallHandlers = ({
     handleCommentAdd,
     handleCommentDelete,
     handlePhotoView,
-    handleWallClick,
     handlePhotoRotateRequest,
     handleRotationChange,
     handleRotationAdjust,
@@ -256,4 +243,5 @@ export const usePhotoWallHandlers = ({
     handlePhotoDeleteConfirm
   };
 };
+
 

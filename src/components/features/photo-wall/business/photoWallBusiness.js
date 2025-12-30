@@ -279,33 +279,37 @@ export class PhotoWallBusiness {
   }
 
   /**
-   * 计算点击位置相对于画布的坐标
-   * @param {MouseEvent} event - 鼠标事件
+   * 计算屏幕中心点相对于画布的坐标
    * @param {HTMLElement} canvasElement - 画布元素
    * @param {number} canvasScale - 画布缩放比例
+   * @param {Object} canvasPosition - 画布位置偏移 { x, y }
    * @returns {Object} { x: number, y: number } 画布坐标
    */
-  static calculateClickPosition(event, canvasElement, canvasScale) {
+  static calculateScreenCenterPosition(canvasElement, canvasScale = 1, canvasPosition = { x: 0, y: 0 }) {
     if (!canvasElement) {
-      // 如果无法获取画布元素，返回中心区域的随机位置
+      // 如果无法获取画布元素，返回画布中心区域
       return {
-        x: 1500 + Math.random() * 1000,
-        y: 800 + Math.random() * 900
+        x: 2000,
+        y: 1250
       };
     }
 
     // 获取画布的边界矩形
     const rect = canvasElement.getBoundingClientRect();
 
-    // 计算点击位置相对于画布的坐标（考虑缩放）
-    const clickX = (event.clientX - rect.left) / canvasScale;
-    const clickY = (event.clientY - rect.top) / canvasScale;
+    // 计算屏幕中心点
+    const screenCenterX = window.innerWidth / 2;
+    const screenCenterY = window.innerHeight / 2;
+
+    // 计算屏幕中心点相对于画布的坐标（考虑缩放和画布偏移）
+    const canvasCenterX = (screenCenterX - rect.left - canvasPosition.x) / canvasScale;
+    const canvasCenterY = (screenCenterY - rect.top - canvasPosition.y) / canvasScale;
 
     // 确保坐标在画布范围内
-    const x = Math.max(100, Math.min(3900, clickX));
-    const y = Math.max(100, Math.min(2400, clickY));
+    const x = Math.max(100, Math.min(3900, canvasCenterX));
+    const y = Math.max(100, Math.min(2400, canvasCenterY));
 
-    logger.log('📍 点击位置:', { x, y, scale: canvasScale });
+    logger.log('📍 屏幕中心位置:', { x, y, scale: canvasScale, canvasPosition });
 
     return { x, y };
   }

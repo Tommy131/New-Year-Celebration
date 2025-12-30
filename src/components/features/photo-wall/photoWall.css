@@ -26,7 +26,7 @@
   user-select: none;
   z-index: 10;
   padding: 12px;
-  padding-bottom: 5px; /* 为polaroid底部留出空间 */
+  padding-bottom: 10px; /* 为polaroid底部留出空间 */
   background: linear-gradient(145deg, #ffffff, #f0f0f0);
   box-shadow:
     0 4px 6px rgba(0,0,0,0.1),
@@ -112,7 +112,7 @@
 
 .photo-controls {
   position: absolute;
-  bottom: -45px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -128,10 +128,24 @@
   z-index: 30;
 }
 
+/* PC端：hover时显示 */
 .photo-item:hover .photo-controls {
   opacity: 1;
-  bottom: 8px;
   pointer-events: all;
+}
+
+/* 移动端：点击后显示功能栏 */
+@media (hover: none) and (pointer: coarse) {
+  .photo-controls.show-mobile {
+    opacity: 1;
+    pointer-events: all;
+  }
+}
+
+/* 拖拽时隐藏功能栏 */
+.photo-item.dragging .photo-controls {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .photo-control-btn {

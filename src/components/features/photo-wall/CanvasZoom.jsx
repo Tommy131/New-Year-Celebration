@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 
-export default function CanvasZoom({ children, onDraggingChange, onScaleChange }) {
+export default function CanvasZoom({ children, onDraggingChange, onScaleChange, onPositionChange }) {
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
@@ -47,22 +47,20 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
         };
     }, []);
 
-    // 画布拖动（仅在缩放时启用）
+    // 画布拖动（在任何缩放比例下都可用）
     const handleMouseDown = (e) => {
-        // 只有在缩放状态下且点击的是画布本身时才启用拖动
-        if (scale !== 1) {
-            // 检查是否点击在photo-wall或其子元素上
-            const isPhotoWall = e.target.classList.contains('photo-wall') ||
-                e.target.closest('.photo-wall');
+        // 检查是否点击在photo-wall或其子元素上
+        const isPhotoWall = e.target.classList.contains('photo-wall') ||
+            e.target.closest('.photo-wall');
 
-            if (isPhotoWall && !e.target.classList.contains('photo-item')) {
-                setIsDragging(true);
-                setDragStart({
-                    x: e.clientX - position.x,
-                    y: e.clientY - position.y
-                });
-                e.preventDefault();
-            }
+        // 只要点击的是画布本身（非照片），就启用拖动
+        if (isPhotoWall && !e.target.classList.contains('photo-item') && !e.target.closest('.photo-item')) {
+            setIsDragging(true);
+            setDragStart({
+                x: e.clientX - position.x,
+                y: e.clientY - position.y
+            });
+            e.preventDefault();
         }
     };
 
@@ -104,6 +102,13 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
         }
     }, [scale, onScaleChange]);
 
+    // 通知父组件位置状态变化
+    useEffect(() => {
+        if (onPositionChange) {
+            onPositionChange(position);
+        }
+    }, [position, onPositionChange]);
+
     // 触摸缩放支持
     const [touchDistance, setTouchDistance] = useState(0);
 
@@ -116,12 +121,13 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
     const handleTouchStart = (e) => {
         if (e.touches.length === 2) {
             setTouchDistance(getTouchDistance(e.touches));
-        } else if (e.touches.length === 1 && scale !== 1) {
+        } else if (e.touches.length === 1) {
             const touch = e.touches[0];
             const isPhotoWall = touch.target.classList.contains('photo-wall') ||
                 touch.target.closest('.photo-wall');
 
-            if (isPhotoWall && !touch.target.classList.contains('photo-item')) {
+            // 只要点击的是画布本身（非照片），就启用拖动
+            if (isPhotoWall && !touch.target.classList.contains('photo-item') && !touch.target.closest('.photo-item')) {
                 setIsDragging(true);
                 setDragStart({
                     x: touch.clientX - position.x,
@@ -206,7 +212,7 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
                 ref={containerRef}
                 className="w-full h-full"
                 style={{
-                    cursor: scale !== 1 ? (isDragging ? 'grabbing' : 'grab') : 'default'
+                    cursor: isDragging ? 'grabbing' : 'grab'
                 }}
                 onMouseDown={handleMouseDown}
                 onTouchStart={handleTouchStart}
@@ -226,13 +232,11 @@ export default function CanvasZoom({ children, onDraggingChange, onScaleChange }
             </div>
 
             {/* 使用提示 */}
-            {scale !== 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-black/60 backdrop-blur-md rounded-full px-4 py-2 border border-white/10 whitespace-nowrap hidden xs:block">
-                    <p className="text-white/80 text-[10px] sm:text-xs">
-                        💡 拖动空白处移动视图 | Ctrl+滚轮缩放
-                    </p>
-                </div>
-            )}
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-black/60 backdrop-blur-md rounded-full px-4 py-2 border border-white/10 whitespace-nowrap hidden xs:block">
+                <p className="text-white/80 text-[10px] sm:text-xs">
+                    💡 拖动画布浏览 | Ctrl+滚轮缩放
+                </p>
+            </div>
         </div>
     );
 }

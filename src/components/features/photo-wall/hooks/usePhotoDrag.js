@@ -1,15 +1,15 @@
 import { useState, useRef } from 'react';
 
 /**
- * 照片拖拽和长按逻辑Hook
+ * 照片拖拽逻辑Hook（长按移动或长按触发回调）
  */
-export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elementRef) => {
+export const usePhotoDrag = (photo, isOwner, onUpdate, onLongPress, elementRef) => {
   const [isDragging, setIsDragging] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const longPressTimer = useRef(null);
   const hasMoved = useRef(false);
 
-  // 清理定时器
+  // 清理长按定时器
   const clearLongPressTimer = () => {
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
@@ -17,10 +17,8 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
     }
   };
 
-  // 开始拖拽/长按（鼠标）
+  // 开始拖拽（鼠标）
   const handleMouseDown = (e) => {
-    e.stopPropagation();
-
     if (e.target.closest('.photo-controls')) {
       return;
     }
@@ -31,12 +29,14 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
 
     hasMoved.current = false;
 
-    // 设置长按定时器
-    longPressTimer.current = setTimeout(() => {
-      if (!hasMoved.current) {
-        onOpenRotateModal();
-      }
-    }, 500);
+    // 如果有长按回调，设置长按定时器
+    if (onLongPress) {
+      longPressTimer.current = setTimeout(() => {
+        if (!hasMoved.current) {
+          onLongPress();
+        }
+      }, 500);
+    }
 
     // 记录起始位置
     dragStartPos.current = {
@@ -131,26 +131,30 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
     document.removeEventListener('mouseup', handleMouseUp);
   };
 
-  // 开始拖拽/长按（触摸）
+
+
+  // 开始拖拽（触摸）
   const handleTouchStart = (e) => {
-    e.stopPropagation();
-
     if (e.target.closest('.photo-controls')) {
-      return;
-    }
-
-    if (photo.fixed || !isOwner) {
       return;
     }
 
     hasMoved.current = false;
     const touch = e.touches[0];
 
-    longPressTimer.current = setTimeout(() => {
-      if (!hasMoved.current) {
-        onOpenRotateModal();
-      }
-    }, 500);
+    // 如果有长按回调，设置长按定时器（owner和非owner都可以）
+    if (onLongPress) {
+      longPressTimer.current = setTimeout(() => {
+        if (!hasMoved.current) {
+          onLongPress();
+        }
+      }, 500);
+    }
+
+    // 只有owner可以移动照片
+    if (photo.fixed || !isOwner) {
+      return;
+    }
 
     dragStartPos.current = {
       x: touch.clientX - photo.x,
@@ -160,11 +164,6 @@ export const usePhotoDrag = (photo, isOwner, onUpdate, onOpenRotateModal, elemen
       wallX: photo.x,
       wallY: photo.y
     };
-
-    // 如果可以取消，拦截默认行为，防止浏览器干扰后续拖拽
-    if (e.cancelable) {
-      e.preventDefault();
-    }
   };
 
   // 拖拽移动（触摸）

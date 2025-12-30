@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Pin, PinOff, Trash2, Eye, Maximize2, Minimize2, ShieldAlert, ShieldCheck, RotateCw } from "lucide-react";
 import Image404Placeholder from "./Image404Placeholder";
 import ViolationPlaceholder from "./ViolationPlaceholder";
 import { usePhotoDrag } from "./hooks/usePhotoDrag";
@@ -20,6 +20,7 @@ export default function PhotoItem({
 }) {
   const [imageError, setImageError] = useState(false);
   const [isApplyingNewAnimation, setIsApplyingNewAnimation] = useState(photo.isNew || false);
+  const [showControls, setShowControls] = useState(false); // 移动端功能栏显示状态
   const photoItemRef = useRef(null);
 
   // 如果是新照片，显示动画后重置标志
@@ -32,7 +33,7 @@ export default function PhotoItem({
     }
   }, [photo.isNew]);
 
-  // 使用拖拽hook处理所有拖拽和长按逻辑
+  // 使用拖拽hook处理所有拖拽逻辑（长按移动或长按查看详情）
   const {
     isDragging,
     hasMoved,
@@ -41,9 +42,9 @@ export default function PhotoItem({
     handleTouchMove,
     handleTouchEnd
   } = usePhotoDrag(photo, isOwner, onUpdate, () => {
-    // 长按触发旋转请求
-    if (onRotateRequest) {
-      onRotateRequest();
+    // 长按触发：如果是owner则移动，否则查看详情
+    if (!isOwner && onView) {
+      onView();
     }
   }, photoItemRef);
 
@@ -93,6 +94,14 @@ export default function PhotoItem({
     }
   };
 
+  const handleRotateClick = (e) => {
+    e.stopPropagation();
+    // 触发旋转请求回调
+    if (onRotateRequest) {
+      onRotateRequest();
+    }
+  };
+
   return (
     <>
       <div
@@ -114,8 +123,17 @@ export default function PhotoItem({
           // 如果照片违规且不是管理员，禁止查看
           if (photo.isViolated && !isAdmin) return;
 
-          // 如果刚刚拖动过，不触发查看
-          if (!hasMoved.current) {
+          // 如果刚刚拖动过，不触发任何操作
+          if (hasMoved.current) return;
+
+          // 检测是否为移动设备
+          const isMobile = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+          if (isMobile) {
+            // 移动设备：切换功能栏显示状态
+            setShowControls(prev => !prev);
+          } else {
+            // PC设备：直接查看详情
             onView();
           }
         }}>
@@ -154,7 +172,7 @@ export default function PhotoItem({
           )}
         </div>
 
-        <div className="photo-controls">
+        <div className={`photo-controls ${showControls ? 'show-mobile' : ''}`}>
           <button className="photo-control-btn" title="查看详情" onClick={(e) => { e.stopPropagation(); onView(); }}>
             <Eye size={16} />
           </button>
@@ -176,6 +194,9 @@ export default function PhotoItem({
                   </button>
                   <button className="photo-control-btn" title="缩小" onClick={(e) => changeScale(-0.1, e)}>
                     <Minimize2 size={16} />
+                  </button>
+                  <button className="photo-control-btn" title="旋转" onClick={handleRotateClick}>
+                    <RotateCw size={16} />
                   </button>
                 </>
               )}
