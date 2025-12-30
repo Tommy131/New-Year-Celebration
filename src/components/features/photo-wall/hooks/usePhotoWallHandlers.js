@@ -201,9 +201,16 @@ export const usePhotoWallHandlers = ({
   }, [openRotateModal]);
 
   /**
-   * 处理旋转角度调整
+   * 处理旋转角度设置（直接设置值）
    */
-  const handleRotationChange = useCallback((degrees) => {
+  const handleRotationChange = useCallback((rotation) => {
+    updateRotation(rotation);
+  }, [updateRotation]);
+
+  /**
+   * 处理旋转角度调整（增量调整）
+   */
+  const handleRotationAdjust = useCallback((degrees) => {
     updateRotation(prev => prev + degrees);
   }, [updateRotation]);
 
@@ -243,6 +250,7 @@ export const usePhotoWallHandlers = ({
     handleWallClick,
     handlePhotoRotateRequest,
     handleRotationChange,
+    handleRotationAdjust,
     handleRotationConfirm,
     handlePhotoDeleteRequest,
     handlePhotoDeleteConfirm

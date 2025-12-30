@@ -97,6 +97,7 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
         handleWallClick,
         handlePhotoRotateRequest,
         handleRotationChange,
+        handleRotationAdjust,
         handleRotationConfirm,
         handlePhotoDeleteRequest,
         handlePhotoDeleteConfirm
@@ -310,10 +311,10 @@ export default function PhotoWall({ onInspectUser, onPhotosSync, focusPhotoId, o
                 <PhotoRotateModal
                     photo={rotateModal.photo}
                     tempRotation={rotateModal.tempRotation}
-                    onRotate={handleRotationChange}
+                    onRotate={handleRotationAdjust}
                     onConfirm={() => handleRotationConfirm(rotateModal.photo, rotateModal.tempRotation)}
                     onClose={closeRotateModal}
-                    onRotationChange={(rotation) => updateRotation(rotation)}
+                    onRotationChange={handleRotationChange}
                 />
             )}
 

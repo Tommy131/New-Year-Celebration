@@ -1,4 +1,0 @@
-node_modules
-.env
-database.sqlite
-logs/*.log

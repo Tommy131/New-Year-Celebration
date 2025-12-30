@@ -11,13 +11,21 @@ export const fetchSecureImage = async (originalUrl) => {
         return originalUrl;
     }
 
-    // 2. 提取文件名
-    // 假设原始 URL 格式为完整 URL
-    let filename = originalUrl.split('/').pop();
-    if (!filename) return originalUrl;
+    // 2. 提取相对路径
+    // 如果原始 URL 包含 /uploads/photos/，取其后的完整相对路径 (支持嵌套目录)
+    const uploadPrefix = '/uploads/photos/';
+    let relativePath;
+    const prefixIndex = originalUrl.indexOf(uploadPrefix);
 
-    // 处理可能的 URL 参数
-    filename = filename.split('?')[0];
+    if (prefixIndex !== -1) {
+        relativePath = originalUrl.substring(prefixIndex + uploadPrefix.length);
+    } else {
+        // 退回逻辑：仅取最后的文件名
+        relativePath = originalUrl.split('/').pop();
+    }
+
+    if (!relativePath) return originalUrl;
+    relativePath = relativePath.split('?')[0];
 
     // 3. 获取认证 Token
     const authData = localStorage.getItem('userAuth');
@@ -42,7 +50,7 @@ export const fetchSecureImage = async (originalUrl) => {
     // 4. 请求受保护的 API
     // 注意：这里假设 API 路径与 Server 端配置一致 (/api/secure/photos/:filename)
     // 使用 SOCKET_URL 确保在跨域部署时也能正确连接后端
-    const endpoint = `${SOCKET_URL}/api/secure/photos/${filename}`;
+    const endpoint = `${SOCKET_URL}/api/secure/photos/${relativePath}`;
 
     try {
         const response = await fetch(endpoint, {

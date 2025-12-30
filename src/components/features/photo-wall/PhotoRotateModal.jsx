@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { Modal } from '../../ui/common/Modal';
+import { SecureImage } from '../../ui/common/SecureImage';
 
 export default function PhotoRotateModal({
     photo,
@@ -10,6 +11,9 @@ export default function PhotoRotateModal({
     onClose,
     onRotationChange
 }) {
+    // 确保 tempRotation 是数字类型
+    const rotation = typeof tempRotation === 'number' ? tempRotation : 0;
+
     return (
         <Modal
             isOpen={true}
@@ -21,12 +25,12 @@ export default function PhotoRotateModal({
                 <div className="relative w-full max-w-md aspect-square bg-black/20 rounded-xl overflow-hidden flex items-center justify-center">
                     <div
                         style={{
-                            transform: `rotate(${tempRotation}deg) scale(${photo.scale || 1})`,
+                            transform: `rotate(${rotation}deg) scale(${photo.scale || 1})`,
                             transition: 'transform 0.3s ease'
                         }}
                         className="max-w-full max-h-full"
                     >
-                        <img
+                        <SecureImage
                             src={photo.imageData || photo.url}
                             alt={photo.thoughts}
                             className="max-w-full max-h-full object-contain"
@@ -37,7 +41,7 @@ export default function PhotoRotateModal({
 
                 {/* 旋转角度显示 */}
                 <div className="text-white text-base sm:text-lg font-bold">
-                    {tempRotation.toFixed(0)}°
+                    {rotation.toFixed(0)}°
                 </div>
 
                 {/* 旋转滑块 */}
@@ -47,14 +51,14 @@ export default function PhotoRotateModal({
                         min="-180"
                         max="180"
                         step="1"
-                        value={tempRotation}
+                        value={rotation}
                         onChange={(e) => onRotationChange(parseInt(e.target.value))}
                         className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-500"
                         style={{
-                            background: tempRotation > 0
-                                ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) 50%, #ef4444 50%, #ef4444 ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, rgba(255, 255, 255, 0.1) 100%)`
-                                : tempRotation < 0
-                                    ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) ${50 + (tempRotation / 360) * 100}%, #3b82f6 ${50 + (tempRotation / 360) * 100}%, #3b82f6 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 100%)`
+                            background: rotation > 0
+                                ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) 50%, #ef4444 50%, #ef4444 ${50 + (rotation / 360) * 100}%, rgba(255, 255, 255, 0.1) ${50 + (rotation / 360) * 100}%, rgba(255, 255, 255, 0.1) 100%)`
+                                : rotation < 0
+                                    ? `linear-gradient(to right, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.1) ${50 + (rotation / 360) * 100}%, #3b82f6 ${50 + (rotation / 360) * 100}%, #3b82f6 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 100%)`
                                     : 'rgba(255, 255, 255, 0.1)'
                         }}
                     />

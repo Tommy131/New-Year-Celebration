@@ -132,10 +132,12 @@ export const usePhotoWallModals = () => {
   }, []);
 
   // 更新旋转角度
-  const updateRotation = useCallback((rotation) => {
+  const updateRotation = useCallback((rotationOrUpdater) => {
     setRotateModal(prev => ({
       ...prev,
-      tempRotation: rotation
+      tempRotation: typeof rotationOrUpdater === 'function'
+        ? rotationOrUpdater(prev.tempRotation)
+        : rotationOrUpdater
     }));
   }, []);
 

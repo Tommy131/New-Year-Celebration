@@ -21,6 +21,11 @@ export const useWishes = () => {
       setWishes(Array.isArray(initialWishes) ? initialWishes : []);
     },
 
+    [SOCKET_EVENTS.WISH_DELETED]: ({ wishId }) => {
+      logger.log('🗑️ 祝福已被删除:', wishId);
+      setWishes(prev => prev.filter(w => w.id !== wishId && w.id !== parseInt(wishId)));
+    },
+
     [SOCKET_EVENTS.WISH_ERROR]: (error) => {
       logger.error('祝福发送失败:', error.message);
     }

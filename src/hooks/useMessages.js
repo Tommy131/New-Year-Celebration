@@ -38,6 +38,11 @@ export const useMessages = (currentUsername = '') => {
     [SOCKET_EVENTS.INITIAL_MESSAGES]: (initialMessages) => {
       logger.log('📨 收到历史消息:', initialMessages?.length || 0, '条');
       setMessages(Array.isArray(initialMessages) ? initialMessages : []);
+    },
+
+    [SOCKET_EVENTS.MESSAGE_DELETED]: ({ messageId }) => {
+      logger.log('🗑️ 消息已被删除:', messageId);
+      setMessages(prev => prev.filter(m => m.id !== messageId));
     }
   };
 

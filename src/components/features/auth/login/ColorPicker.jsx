@@ -5,8 +5,28 @@ import { COLOR_OPTIONS } from './constants';
 
 export const ColorPicker = ({ value, onChange }) => {
     const [showPicker, setShowPicker] = useState(false);
+    const [dropdownPosition, setDropdownPosition] = useState('bottom'); // 'bottom' or 'top'
     const containerRef = useRef(null);
+    const dropdownRef = useRef(null);
     const [customColor, setCustomColor] = useState(value);
+
+    // 智能定位：根据可用空间决定向上还是向下展开
+    useEffect(() => {
+        if (showPicker && containerRef.current) {
+            const rect = containerRef.current.getBoundingClientRect();
+            const viewportHeight = window.innerHeight;
+            const spaceBelow = viewportHeight - rect.bottom;
+            const spaceAbove = rect.top;
+            const dropdownHeight = 320; // 预估的下拉菜单高度
+
+            // 如果下方空间不足但上方空间充足，则向上展开
+            if (spaceBelow < dropdownHeight && spaceAbove > spaceBelow) {
+                setDropdownPosition('top');
+            } else {
+                setDropdownPosition('bottom');
+            }
+        }
+    }, [showPicker]);
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -48,10 +68,17 @@ export const ColorPicker = ({ value, onChange }) => {
             </button>
 
             {showPicker && (
-                <div className="absolute top-full mt-3 left-0 w-full bg-[#1A1A1A] border border-white/10 rounded-[2rem] p-5 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
+                <div
+                    ref={dropdownRef}
+                    className={cn(
+                        "absolute left-0 w-full bg-[#1A1A1A] border border-white/10 rounded-[2rem] p-4 sm:p-5 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-200",
+                        "max-h-[80vh] overflow-y-auto custom-scrollbar",
+                        dropdownPosition === 'bottom' ? "top-full mt-3" : "bottom-full mb-3"
+                    )}
+                >
                     <div className="space-y-4">
                         <div className="text-[10px] font-black uppercase tracking-[0.2em] text-white/30 ml-1">推荐主题色</div>
-                        <div className="grid grid-cols-4 gap-3">
+                        <div className="grid grid-cols-4 gap-2 sm:gap-3">
                             {COLOR_OPTIONS.map((c) => (
                                 <button
                                     key={c.value}
@@ -66,7 +93,7 @@ export const ColorPicker = ({ value, onChange }) => {
                                     )}
                                     style={{ backgroundColor: c.value }}
                                 >
-                                    {value === c.value && <Check className="w-4 h-4 text-white drop-shadow-md" />}
+                                    {value === c.value && <Check className="w-3 h-3 sm:w-4 sm:h-4 text-white drop-shadow-md" />}
                                 </button>
                             ))}
                         </div>

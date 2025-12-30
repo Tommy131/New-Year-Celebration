@@ -31,12 +31,14 @@ export const SOCKET_EVENTS = {
   SEND_MESSAGE: 'send_message',
   NEW_MESSAGE: 'new_message',
   INITIAL_MESSAGES: 'initial_messages',
+  MESSAGE_DELETED: 'message_deleted',
 
   // Wishes
   SEND_WISH: 'send_wish',
   NEW_WISH: 'new_wish',
   WISH_ERROR: 'wish_error',
   INITIAL_WISHES: 'initial_wishes',
+  WISH_DELETED: 'wish_deleted',
 
   // Users
   ONLINE_COUNT: 'online_count',

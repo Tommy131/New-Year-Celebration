@@ -43,7 +43,6 @@ export const Header = ({
           {/* --- Desktop & Tablet Layout (Medium/High DPI) --- */}
           <div className="hidden sm:flex items-center justify-between gap-4">
             <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 flex-shrink-0">
-              <span className="text-2xl md:text-3xl animate-bounce">🎊</span>
               <div className="flex flex-col">
                 <span className="bg-gradient-to-r from-white via-white/80 to-white/60 bg-clip-text text-transparent">
                   一起云跨年!
@@ -113,7 +112,6 @@ export const Header = ({
           <div className="flex sm:hidden flex-col gap-2">
             <div className="flex items-center justify-between">
               <h1 className="text-lg font-black tracking-tighter flex items-center gap-1.5">
-                <span className="text-xl animate-bounce">🎊</span>
                 <span className="bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">
                   一起云跨年!
                 </span>

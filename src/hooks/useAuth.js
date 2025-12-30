@@ -4,6 +4,7 @@ import { socketEventManager } from '../services/socketEventManager';
 import { socket, manualConnect, manualDisconnect } from '../services/socket';
 import { SOCKET_EVENTS, ROLES, ROLE_LABELS } from '../utils/constants';
 import { logger } from '../utils/logger';
+import { generateFingerprint } from '../utils/fingerprint';
 
 export const useAuth = () => {
   const [username, setUsername] = useState('');
@@ -52,7 +53,8 @@ export const useAuth = () => {
           const data = JSON.parse(savedAuth);
           if (data.token && isLoggedIn) {
             logger.log('🔄 检测到断线重连，正在静默恢复会话身份...');
-            socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token });
+            const fingerprint = generateFingerprint();
+            socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token, fingerprint });
           }
         } catch (e) {
           logger.error('会话自动同步失败:', e);
@@ -145,6 +147,13 @@ export const useAuth = () => {
     },
 
     [SOCKET_EVENTS.ERROR]: (err) => {
+      // 忽略权限相关的错误，这些通常是后台检查产生的
+      // 只有在用户实际尝试执行操作时才会收到相关的具体错误
+      if (err.code === 'PERMISSION_DENIED' || err.code === 'INSUFFICIENT_PRIVILEGES') {
+        logger.warn('权限检查:', err.message);
+        return;
+      }
+
       showNotification('通知', err.message || '发生未知错误', 'error');
     },
 
@@ -159,11 +168,13 @@ export const useAuth = () => {
         finalMessage = `原因: ${data.reason}\n执行官: ${data.banner || '系统'}\n到期时间: ${data.expires ? new Date(data.expires).toLocaleString() : '永久封禁'}`;
       }
 
-      showNotification('强制退出', finalMessage, 'error', () => {
-        setIsLoggedIn(false);
-        localStorage.removeItem('userAuth');
-        setUserRolesMap({});
-      });
+      // 立即清除登录数据，防止刷新后自动重新登录
+      setIsLoggedIn(false);
+      localStorage.removeItem('userAuth');
+      setUserRolesMap({});
+
+      // 显示通知
+      showNotification('强制退出', finalMessage, 'error');
     },
 
     [SOCKET_EVENTS.ROLE_UPDATED]: (data) => {
@@ -258,11 +269,13 @@ export const useAuth = () => {
       if (data.role) setRole(data.role);
       if (data.uuid) setUserUuid(data.uuid);
 
+
       if (data.token) {
         // Attempt login via token - guard against double-firing
         hasAttemptedTokenLogin.current = true;
         wasManualRef.current = false; // Token login is NOT manual
-        socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token });
+        const fingerprint = generateFingerprint();
+        socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token, fingerprint });
       }
     } catch (e) {
       localStorage.removeItem('userAuth');
@@ -279,7 +292,8 @@ export const useAuth = () => {
     setPassword(pass);
     passwordRef.current = pass;
     wasManualRef.current = true; // Manual action
-    socketEventManager.emit(SOCKET_EVENTS.LOGIN, { identifier, password: pass });
+    const fingerprint = generateFingerprint();
+    socketEventManager.emit(SOCKET_EVENTS.LOGIN, { identifier, password: pass, fingerprint });
   }, []);
 
   // 注册
@@ -287,7 +301,8 @@ export const useAuth = () => {
     setPassword(pass);
     passwordRef.current = pass;
     wasManualRef.current = true; // Manual action
-    socketEventManager.emit(SOCKET_EVENTS.REGISTER, { username: name, email: mail, password: pass });
+    const fingerprint = generateFingerprint();
+    socketEventManager.emit(SOCKET_EVENTS.REGISTER, { username: name, email: mail, password: pass, fingerprint });
   }, []);
 
   // 登出

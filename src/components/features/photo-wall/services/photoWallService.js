@@ -19,41 +19,58 @@ class PhotoWallService {
       // 2. 检查 MD5 是否已存在
       const checkResult = await this.checkPhotoMD5(md5);
 
-      let filename;
+      let uploadData;
 
-      if (checkResult.exists) {
-        // MD5 已存在，直接复用
-        logger.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
-        filename = checkResult.filename;
-      } else {
-        // MD5 不存在，上传新文件
-        logger.log('[PhotoWall] Uploading new file...');
-        const formData = new FormData();
-        formData.append('photo', file);
+       if (checkResult.exists) {
+         // MD5 已存在，直接复用
+         logger.log('[PhotoWall] Photo already exists, reusing:', checkResult.filename);
+         uploadData = checkResult;
+       } else {
+         // MD5 不存在，上传新文件
+         logger.log('[PhotoWall] Uploading new file...');
 
-        const response = await fetch(`${SOCKET_URL}/api/upload-photo`, {
-          method: 'POST',
-          body: formData
-        });
+         // 2a. 获取 CSRF Token
+         let csrfToken = '';
+         try {
+           const csrfResponse = await fetch(`${SOCKET_URL}/api/csrf-token`, { credentials: 'include' });
+           if (csrfResponse.ok) {
+             const data = await csrfResponse.json();
+             csrfToken = data.csrfToken;
+           }
+         } catch (e) {
+           logger.warn('[PhotoWall] Failed to fetch CSRF token', e);
+         }
 
-        if (!response.ok) {
-          throw new Error('上传文件失败');
-        }
+         const formData = new FormData();
+         formData.append('photo', file);
 
-        const { url, filename: uploadedFilename } = await response.json();
-        filename = uploadedFilename || url.split('/').pop();
-        logger.log('[PhotoWall] Upload successful:', filename);
-      }
+         const response = await fetch(`${SOCKET_URL}/api/upload-photo`, {
+           method: 'POST',
+           body: formData,
+           headers: {
+             'X-CSRF-Token': csrfToken
+           },
+           credentials: 'include' // 必须包含以携带 CSRF Cookie
+         });
 
-      // 3. 通过Socket保存照片信息（只发送文件名）
-      socketEventManager.emit('upload_photo', {
-        filename,
-        time,
-        thoughts,
-        x,
-        y,
-        md5
-      });
+         if (!response.ok) {
+           const errorData = await response.json().catch(() => ({}));
+           throw new Error(errorData.message || '上传文件失败');
+         }
+
+         uploadData = await response.json();
+         logger.log('[PhotoWall] Upload successful:', uploadData.photoId);
+       }
+
+       // 3. 通过Socket保存照片信息（发送完整的元数据）
+       socketEventManager.emit('upload_photo', {
+         ...uploadData,
+         time,
+         thoughts,
+         x,
+         y,
+         md5
+       });
 
       return { success: true, isDuplicate: checkResult.exists };
     } catch (error) {
