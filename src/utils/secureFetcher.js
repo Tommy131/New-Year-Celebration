@@ -51,8 +51,7 @@ export const fetchSecureImage = async (originalUrl) => {
     }
 
     // 4. 请求受保护的 API
-    // 注意：这里假设 API 路径与 Server 端配置一致 (/api/secure/photos/:filename)
-    // 使用 SOCKET_URL 确保在跨域部署时也能正确连接后端
+    // 优先使用 fetch() 以获得最佳安全性 (Blob 对象，隐藏原始路径)
     const endpoint = `${SOCKET_URL}/api/secure/photos/${relativePath}`;
 
     try {
@@ -70,7 +69,10 @@ export const fetchSecureImage = async (originalUrl) => {
         const blob = await response.blob();
         return URL.createObjectURL(blob);
     } catch (error) {
-        logger.error('受保护图片加载失败:', error);
-        return originalUrl;
+        // 5. 备选方案：如果 fetch 失败（例如跨域限制或内存不足），则使用带 token 的 URL 直接加载
+        // 由于后端已支持 token 参数，这能确保图片依然受保护且能显示
+        logger.warn('Secure fetch failed, falling back to query param:', error.message);
+        const separator = endpoint.includes('?') ? '&' : '?';
+        return `${endpoint}${separator}token=${token}`;
     }
 };

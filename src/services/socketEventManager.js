@@ -87,9 +87,19 @@ class SocketEventManager {
    * 发送socket事件
    * @param {string} event - 事件名
    * @param {*} data - 数据
+   * @param {Function} [callback] - 成功处理后的回调(ack)
    */
-  emit(event, data) {
-    socket.emit(event, data);
+  emit(event, data, callback) {
+    if (typeof data === 'function') {
+      callback = data;
+      data = undefined;
+    }
+
+    if (callback) {
+      socket.emit(event, data, callback);
+    } else {
+      socket.emit(event, data);
+    }
   }
 
   /**

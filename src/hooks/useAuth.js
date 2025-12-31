@@ -150,7 +150,7 @@ export const useAuth = () => {
       // 忽略权限相关的错误，这些通常是后台检查产生的
       // 只有在用户实际尝试执行操作时才会收到相关的具体错误
       if (err.code === 'PERMISSION_DENIED' || err.code === 'INSUFFICIENT_PRIVILEGES') {
-        logger.warn('权限检查:', err.message);
+        // logger.warn('权限检查:', err.message);
         return;
       }
 
