@@ -6,9 +6,11 @@ import { canBanUser as checkCanBanUser } from '../../../../utils/permissions';
 import { getMessageUserStatus } from '../../../../utils/userStatus';
 import { getMessageContainerClass, cn } from '../../../../utils/classNames';
 import { RoleBadge } from '../../../ui/common';
+import { VoicePlayer } from './VoicePlayer';
 
 const MessageList = ({
     messages,
+    voiceMessages = [],
     currentUser,
     userRole,
     userRolesMap,
@@ -20,22 +22,34 @@ const MessageList = ({
 }) => {
     // Helper to check can ban
     const canBan = (msg) => {
-        if (!msg.user_uuid) return false;
+        if (!msg.user_uuid && !msg.userUuid) return false;
         const status = getMessageUserStatus(msg, userRolesMap);
-        return checkCanBanUser(userRole, status.role, currentUser, msg.user);
+        return checkCanBanUser(userRole, status.role, currentUser, msg.user || msg.username);
     };
 
     const globalMessages = messages.filter(m => !m.roomId);
 
+    // 合并文本消息和语音消息，按时间排序
+    const allMessages = [
+        ...globalMessages.map(m => ({ ...m, type: 'text' })),
+        ...voiceMessages.map(v => ({
+            ...v,
+            type: 'voice',
+            user: v.username,
+            user_uuid: v.userUuid,
+            time: v.createdAt
+        }))
+    ].sort((a, b) => new Date(a.time) - new Date(b.time));
+
     return (
-        <div className={`flex-1 min-h-0 overflow-y-auto mb-3 chat-scrollbar space-x-2 ${globalMessages.length > 0 ? 'space-y-2' : ''}`}>
-            {globalMessages.length === 0 ? (
+        <div className={`flex-1 min-h-0 overflow-y-auto mb-3 chat-scrollbar ${allMessages.length > 0 ? 'space-y-2' : ''}`}>
+            {allMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-white/50">
                     <MessageCircle className="w-12 h-12 mb-2 opacity-30" />
-                    <p className="text-sm">还没有全局消息</p>
+                    <p className="text-sm">还没有消息</p>
                 </div>
             ) : (
-                globalMessages.map((msg, idx) => {
+                allMessages.map((msg, idx) => {
                     const status = getMessageUserStatus(msg, userRolesMap);
                     const { role: currentRole, isMuted, isBanned } = status;
                     const showAdminButtons = canBan(msg);
@@ -96,9 +110,19 @@ const MessageList = ({
                                     <span className="text-[10px] text-white/30 ml-auto whitespace-nowrap">{msg.timezone}</span>
                                 )}
                             </div>
-                            <p className={cn("text-white text-sm leading-relaxed whitespace-pre-wrap break-words", currentRole === ROLES.ROOT && "font-medium")}>
-                                {msg.text}
-                            </p>
+
+                            {msg.type === 'text' ? (
+                                <p className={cn("text-white text-sm leading-relaxed whitespace-pre-wrap break-words", currentRole === ROLES.ROOT && "font-medium")}>
+                                    {msg.text}
+                                </p>
+                            ) : (
+                                <VoicePlayer
+                                    filePath={msg.filePath}
+                                    duration={msg.duration}
+                                    username={msg.user}
+                                />
+                            )}
+
                             <div className="absolute bottom-1 right-2 text-[10px] text-white/30">
                                 {formatDateTime(msg.time, displayTimezone)}
                             </div>

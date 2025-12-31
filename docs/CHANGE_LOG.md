@@ -1,5 +1,87 @@
 # 变更日志 (Change Log)
 
+## 2025-12-31 - 语音消息功能实现
+
+### 主要变更
+
+#### 1. 语音录制组件 (`VoiceRecorder.jsx`)
+- **新增**: 语音录制功能，支持最长60秒录音
+- **功能**: 自动获取麦克风权限，实时显示录音时长
+- **优化**: 文件大小限制1MB，自动压缩为WebM格式
+- **安全**: 集成CSRF Token验证，JWT认证
+- **体验**: 录音时显示动画效果，上传时显示加载状态
+
+#### 2. 语音播放组件 (`VoicePlayer.jsx`)
+- **新增**: 语音播放器，支持播放/暂停控制
+- **可视化**: 波形动画显示，实时进度条
+- **功能**: 显示当前时间和总时长
+- **错误处理**: 加载失败提示，播放错误处理
+- **优化**: 自动预加载元数据，缓存控制
+
+#### 3. 语音消息服务 (`voiceService.js`)
+- **封装**: Socket通信逻辑封装
+- **方法**:
+  - `sendVoiceMessage()` - 发送语音消息
+  - `getVoiceMessages()` - 获取历史语音
+  - `onNewVoiceMessage()` - 监听新语音
+  - `onVoiceMessageHidden()` - 监听屏蔽事件
+  - `onVoiceMessageDeleted()` - 监听删除事件
+
+#### 4. 聊天室集成
+- **修改**: `ChatRoom.jsx` - 添加语音消息状态管理
+- **修改**: `MessageInput.jsx` - 集成语音录制按钮
+- **修改**: `MessageList.jsx` - 支持显示语音消息
+- **功能**: 文本和语音消息混合显示，按时间排序
+- **体验**: 自动滚动到最新消息
+
+#### 5. 样式系统 (`voice.css`)
+- **主题**: 支持深色/浅色模式自动切换
+- **响应式**: 移动端和桌面端自适应布局
+- **动画**: 录音指示器脉冲动画，波形可视化
+- **交互**: Hover效果，按钮状态反馈
+
+### 技术细节
+
+#### 新增文件
+1. `src/components/features/chat/room/VoiceRecorder.jsx` - 语音录制组件
+2. `src/components/features/chat/room/VoicePlayer.jsx` - 语音播放组件
+3. `src/services/voiceService.js` - 语音消息服务
+4. `src/components/features/chat/room/voice.css` - 语音组件样式
+
+#### 修改文件
+1. `src/components/features/chat/ChatRoom.jsx` - 添加语音消息状态和事件监听
+2. `src/components/features/chat/room/MessageInput.jsx` - 集成语音录制按钮
+3. `src/components/features/chat/room/MessageList.jsx` - 支持语音消息显示
+
+### 浏览器兼容性
+
+- **MediaRecorder API**: Chrome 47+, Firefox 25+, Edge 79+
+- **降级方案**: 不支持的浏览器会显示错误提示
+- **权限处理**: 自动请求麦克风权限，提供清晰的权限说明
+
+### 安全措施
+
+1. **JWT认证**: 所有语音文件访问需要认证
+2. **CSRF防护**: 上传接口使用CSRF Token
+3. **文件验证**: 类型、大小、时长验证
+4. **用户状态检查**: 禁言/封禁用户无法发送语音
+
+### 性能优化
+
+1. **懒加载**: 语音文件按需加载
+2. **缓存控制**: 24小时浏览器缓存
+3. **增量更新**: Socket事件增量更新列表
+4. **自动清理**: 组件卸载时清理资源
+
+### 用户体验
+
+1. **简单易用**: 一键录音，自动上传
+2. **实时反馈**: 录音时长显示，上传进度提示
+3. **错误提示**: 清晰的权限和错误提示
+4. **视觉反馈**: 动画效果，状态指示
+
+---
+
 ## 2025-12-30 (第三次更新) - 修复事件冲突导致的点击失效
 
 ### 主要修复

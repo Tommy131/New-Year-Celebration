@@ -26,6 +26,7 @@ import { useTime } from '../../hooks/useTime';
 import { useMessages } from '../../hooks/useMessages';
 import { useWishes } from '../../hooks/useWishes';
 import { useOnlineCount } from '../../hooks/useOnlineCount';
+import { useVoiceMessages } from '../../hooks/useVoiceMessages';
 
 export const AppShell = ({
     username,
@@ -82,6 +83,7 @@ export const AppShell = ({
 
     const { messages, danmakus, sendMessage } = useMessages(username);
     const { wishes, sendWish } = useWishes();
+    const { voiceMessages } = useVoiceMessages(true);
     const { count: onlineCount, onlineUsers, guestInfo } = useOnlineCount();
 
     const { gradients, isTransitioning, showStars } = useSkySystem(localTime);
@@ -333,7 +335,9 @@ export const AppShell = ({
                             <div className="hidden md:flex gap-4">
                                 <ChatRoom
                                     currentUser={username}
+                                    userColor={userColor}
                                     messages={messages}
+                                    voiceMessages={voiceMessages}
                                     onSendMessage={handleSendMessage}
                                     displayTimezone={displayTimezone}
                                     userRole={role}
@@ -355,7 +359,9 @@ export const AppShell = ({
                                 {activeTab === 'chat' ? (
                                     <ChatRoom
                                         currentUser={username}
+                                        userColor={userColor}
                                         messages={messages}
+                                        voiceMessages={voiceMessages}
                                         onSendMessage={handleSendMessage}
                                         displayTimezone={displayTimezone}
                                         userRole={role}

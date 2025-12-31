@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { Send } from 'lucide-react';
 import { Button } from '../../../ui/common';
 import { cn } from '../../../../utils/classNames';
+import { VoiceRecorder } from './VoiceRecorder';
 
 const MessageInput = ({
     message,
@@ -37,6 +38,10 @@ const MessageInput = ({
                         maxLength={200}
                     />
                 </div>
+                <VoiceRecorder
+                    onSend={onSend}
+                    disabled={!canSendMessage}
+                />
                 <Button
                     onClick={onSend}
                     disabled={!message.trim() || !canSendMessage}
