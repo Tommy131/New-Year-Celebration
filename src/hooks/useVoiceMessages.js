@@ -52,12 +52,15 @@ export const useVoiceMessages = (isLoggedIn) => {
         };
     }, [isLoggedIn]);
 
-    // 监听 Socket 连接恢复，确保重连后数据最新 (可选)
+    // 监听 Socket 连接恢复，确保重连后数据最新
     useEffect(() => {
         const handleReconnect = () => {
             if (isLoggedIn) {
-                logger.log('🔄 Socket重连，重新同步语音消息...');
-                voiceService.getVoiceMessages();
+                // 延迟500ms等待认证完成，避免"认证信息丢失"错误
+                logger.log('🔄 Socket重连，等待认证后同步语音消息...');
+                setTimeout(() => {
+                    voiceService.getVoiceMessages();
+                }, 500);
             }
         };
 

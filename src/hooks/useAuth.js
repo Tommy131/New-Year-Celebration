@@ -41,19 +41,25 @@ export const useAuth = () => {
 
   // 监听连接状态
   useEffect(() => {
+    let reconnectAttempted = false; // 防止同一次重连多次触发
+
     const onConnect = () => {
       setIsConnected(true);
 
-      // 🚀 修复移动端重连后“断片”问题：
+      // 🚀 修复移动端重连后"断片"问题：
       // 如果断开重连了，且当前 UI 处于登录状态，后端可能因为 Socket ID 映射丢失而不处理该用户的消息。
-      // 我们需要静默使用 Token 重新“宣誓”主权。
+      // 我们需要静默使用 Token 重新"宣誓"主权。
       const savedAuth = localStorage.getItem('userAuth');
-      if (savedAuth) {
+      if (savedAuth && !reconnectAttempted) {
         try {
           const data = JSON.parse(savedAuth);
           if (data.token && isLoggedIn) {
+            reconnectAttempted = true;
             logger.log('🔄 检测到断线重连，正在静默恢复会话身份...');
             const fingerprint = generateFingerprint();
+
+            // 静默恢复，不触发 isFreshLogin
+            wasManualRef.current = false;
             socketEventManager.emit(SOCKET_EVENTS.LOGIN_WITH_TOKEN, { token: data.token, fingerprint });
           }
         } catch (e) {
@@ -61,7 +67,14 @@ export const useAuth = () => {
         }
       }
     };
-    const onDisconnect = () => setIsConnected(false);
+
+    const onDisconnect = (reason) => {
+      setIsConnected(false);
+      reconnectAttempted = false; // 重置标记
+
+      // 只记录日志，不显示通知（通知由 App.jsx 的防抖逻辑处理）
+      logger.log('🔌 连接断开:', reason);
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);

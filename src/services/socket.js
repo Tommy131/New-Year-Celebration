@@ -95,8 +95,8 @@ const handleVisibilityChange = () => {
         const backgroundDuration = now - lastVisibleTime;
         logger.log(`▶️ 应用回到前台 (后台停留 ${(backgroundDuration / 1000).toFixed(1)}s)`);
 
-        // 如果后台停留超过 5 秒，或者连接已断开
-        if (!socket.connected || backgroundDuration > 5000) {
+        // 如果后台停留超过 10 秒，或者连接已断开
+        if (!socket.connected || backgroundDuration > 10000) {
             logger.log('🔄 检测到后台停留较久或连接断开，执行主动重连...');
 
             // 如果看起来还连接着，先断开以确保清除僵死连接
@@ -108,6 +108,8 @@ const handleVisibilityChange = () => {
             setTimeout(() => {
                 socket.connect();
             }, 100);
+        } else {
+            logger.log('✅ 连接状态良好，无需重连');
         }
     }
 };
@@ -119,11 +121,10 @@ if (typeof document !== 'undefined') {
 
 // 额外的定期心跳检查 (Keep-alive watchdog)
 // 防止某些情况下可见性API未触发但连接已僵死
+// 降低检查频率，从5秒改为10秒，减少不必要的重连尝试
 setInterval(() => {
     if (!document.hidden && !socket.connected) {
         logger.log('❤️ Watchdog: 发现连接断开，尝试重连...');
         socket.connect();
     }
-}, 5000); // 每5秒检查一次
-
-
+}, 10000); // 每10秒检查一次

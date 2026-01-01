@@ -43,6 +43,9 @@ const App = () => {
   const [showRestored, setShowRestored] = useState(false);
   const hasHadConnection = useRef(false);
   const wasDropped = useRef(false);
+  const disconnectTimer = useRef(null);
+  const reconnectTimer = useRef(null);
+  const lastDisconnectTime = useRef(0);
 
   // Confetti triggering logic
   useEffect(() => {
@@ -99,24 +102,56 @@ const App = () => {
     }
   }, [notification, playSuccess, playError, playNotification]);
 
-  // 监听连接恢复
+  // 监听连接恢复 - 带防抖逻辑，避免频繁通知
   useEffect(() => {
+    // 清除之前的定时器
+    if (disconnectTimer.current) {
+      clearTimeout(disconnectTimer.current);
+      disconnectTimer.current = null;
+    }
+    if (reconnectTimer.current) {
+      clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+    }
+
     if (isConnected) {
+      // 连接恢复
       if (wasDropped.current && hasHadConnection.current) {
-        setShowRestored(true);
-        playChime(); // 播放恢复连接音效
-        const timer = setTimeout(() => setShowRestored(false), 3000);
+        const now = Date.now();
+        const disconnectDuration = now - lastDisconnectTime.current;
+
+        // 只有在断开超过3秒后才显示恢复通知，避免短暂波动造成的通知轰炸
+        if (disconnectDuration > 3000) {
+          reconnectTimer.current = setTimeout(() => {
+            setShowRestored(true);
+            playChime();
+            const timer = setTimeout(() => setShowRestored(false), 3000);
+            return () => clearTimeout(timer);
+          }, 500); // 延迟500ms确保连接稳定
+        }
         wasDropped.current = false;
-        return () => clearTimeout(timer);
       }
       hasHadConnection.current = true;
       wasDropped.current = false;
     } else {
-      if (hasHadConnection.current) {
-        if (!wasDropped.current) playAlert(); // 播放失去连接音效
-        wasDropped.current = true;
+      // 连接断开
+      if (hasHadConnection.current && !wasDropped.current) {
+        lastDisconnectTime.current = Date.now();
+
+        // 延迟2秒后才播放断开音效和标记，避免瞬间重连导致的误报
+        disconnectTimer.current = setTimeout(() => {
+          if (!isConnected) { // 再次确认仍然断开
+            playAlert();
+            wasDropped.current = true;
+          }
+        }, 2000);
       }
     }
+
+    return () => {
+      if (disconnectTimer.current) clearTimeout(disconnectTimer.current);
+      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+    };
   }, [isConnected, playChime, playAlert]);
 
   return (
