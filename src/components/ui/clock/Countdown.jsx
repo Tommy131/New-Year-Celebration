@@ -67,7 +67,7 @@ export const Countdown = ({ countdown }) => {
               <div className="relative text-center space-y-6">
                 {/* 年份 */}
                 <div className="text-6xl md:text-8xl font-black text-yellow-400 animate-bounce-slow drop-shadow-[0_0_30px_rgba(251,191,36,0.6)]">
-                  {new Date().getFullYear() + 1}
+                  {new Date().getFullYear()}
                 </div>
 
                 {/* 新年快乐 */}

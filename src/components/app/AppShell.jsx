@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Header } from '../layouts/header/Header';
 import { FlipClock } from '../ui/clock/FlipClock';
 import { Countdown } from '../ui/clock/Countdown';
+import { HackerCountdown } from '../ui/clock/HackerCountdown';
 import { Danmaku } from '../features/chat/Danmaku';
 import { ChatRoom } from '../features/chat/ChatRoom';
 import { WishWall } from '../features/wish/WishWall';
@@ -118,6 +119,21 @@ export const AppShell = ({
     };
 
     const showNewYearCelebration = isNewYearCelebrationTime();
+
+    // Calculate Target Date (Jan 1st of next year)
+    const currentYear = displayTime.getFullYear();
+    // If we are already in Jan 1st (before e.g. 1AM), next year is currentYear + 1.
+    // If we are in Dec 31st, next year is currentYear + 1.
+    // logic: target is always "Next Jan 1st".
+    // But wait, if it is Jan 1st 00:05, and we want to show memories, isLast24Hours should be false.
+    // If it is Jan 1st 2025, target is Jan 1 2026. Diff is 365 days. Secure.
+    const targetDate = new Date(currentYear + 1, 0, 1, 0, 0, 0);
+    const diffToTarget = targetDate.getTime() - displayTime.getTime();
+
+    // Check if within last 24 hours (and strictly positive)
+    // Note: useTime handles the "Countdown" (last 60s).
+    // We want HackerCountdown for (24h >= diff > 60s).
+    const isLastDay = diffToTarget > 0 && diffToTarget <= 24 * 60 * 60 * 1000;
 
     // Auto-close admin panel if role changes
     useEffect(() => {
@@ -271,14 +287,20 @@ export const AppShell = ({
 
                     {/* 倒计时或时钟显示 - 倒计时时隐藏FlipClock */}
                     {countdown !== null ? (
-                        <Countdown
-                            countdown={countdown}
-                            key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
-                        />
+                        <>
+                            <Countdown
+                                countdown={countdown}
+                                key={countdownTimestamp} // 每秒更新key强制重新渲染，确保动画流畅
+                            />
+                            {/* 最后一分钟时，特效关闭，但进度条保留 (HackerCountdown minimal mode) */}
+                            <div className="mt-8 px-4">
+                                <HackerCountdown targetDate={targetDate} showTimer={false} />
+                            </div>
+                        </>
                     ) : (
                         <>
                             {/* 新年后一小时：照片回忆 - 在 FlipClock 两侧显示 */}
-                            {(showNewYearCelebration || hasCelebratedEnded) && allPhotos.length > 0 && (
+                            {displayTime.getMonth() === 0 && displayTime.getDate() === 1 && displayTime.getHours() === 0 && displayTime.getMinutes() < 5 && allPhotos.length > 0 && (
                                 <>
                                     <PhotoMemories
                                         photos={allPhotos}
@@ -296,7 +318,12 @@ export const AppShell = ({
                                 </>
                             )}
 
-                            <FlipClock displayTime={displayTime} />
+                            {/* Logic: Last 24 Hours -> HackerCountdown; Else -> FlipClock */}
+                            {isLastDay ? (
+                                <HackerCountdown targetDate={targetDate} showTimer={true} />
+                            ) : (
+                                <FlipClock displayTime={displayTime} />
+                            )}
                         </>
                     )}
 

@@ -131,7 +131,7 @@ export const NewYearEffect = ({ onComplete }) => {
                 {showMainText && (
                     <div className="animate-ny-text-enter">
                         <h1 className="text-7xl md:text-9xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-500 to-orange-600 drop-shadow-[0_0_30px_rgba(234,179,8,0.5)] tracking-tighter italic">
-                            {new Date().getFullYear() + 1}
+                            {new Date().getFullYear()}
                         </h1>
                         <div className="text-5xl md:text-7xl font-bold text-white mt-4 drop-shadow-[0_0_20px_rgba(255,255,255,0.5)] flex items-center gap-4">
                             🏮 新年快乐 🏮

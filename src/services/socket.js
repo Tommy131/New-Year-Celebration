@@ -80,3 +80,50 @@ export const manualDisconnect = () => {
   }
 };
 
+
+// 页面可见性处理 (Page Visibility Handling) - 解决移动端切后台断连问题
+let lastVisibleTime = Date.now();
+
+const handleVisibilityChange = () => {
+    if (document.hidden) {
+        // 进入后台，记录时间
+        lastVisibleTime = Date.now();
+        logger.log('⏸️ 应用进入后台');
+    } else {
+        // 回到前台
+        const now = Date.now();
+        const backgroundDuration = now - lastVisibleTime;
+        logger.log(`▶️ 应用回到前台 (后台停留 ${(backgroundDuration / 1000).toFixed(1)}s)`);
+
+        // 如果后台停留超过 5 秒，或者连接已断开
+        if (!socket.connected || backgroundDuration > 5000) {
+            logger.log('🔄 检测到后台停留较久或连接断开，执行主动重连...');
+
+            // 如果看起来还连接着，先断开以确保清除僵死连接
+            if (socket.connected) {
+                socket.disconnect();
+            }
+
+            // 稍作延迟确保断开完成，然后重连
+            setTimeout(() => {
+                socket.connect();
+            }, 100);
+        }
+    }
+};
+
+// 监听可见性变化
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+}
+
+// 额外的定期心跳检查 (Keep-alive watchdog)
+// 防止某些情况下可见性API未触发但连接已僵死
+setInterval(() => {
+    if (!document.hidden && !socket.connected) {
+        logger.log('❤️ Watchdog: 发现连接断开，尝试重连...');
+        socket.connect();
+    }
+}, 5000); // 每5秒检查一次
+
+
