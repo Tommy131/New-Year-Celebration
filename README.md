@@ -1,5 +1,7 @@
 # 🎊 一起云跨年! - 新年庆典前端项目
 
+[ENGLISH Version](README_EN.md)
+
 <div align="center">
 
 ![主界面预览](.github/images/main_page.png)
@@ -440,9 +442,22 @@ App (根组件)
 
 ---
 
-## 📜 许可证
+## 📜 许可证 (License)
 
-本项目仅供学习和研究使用。
+本项目采用 **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0)** 许可证。
+
+**主要条款：**
+- 🚫 **禁止商用 (Non-Commercial)**：您不得将本作品及其衍生版本用于商业目的或牟利。
+- 👤 **署名 (Attribution)**：您必须给出适当的署名，提供指向本许可协议的链接，同时标明是否对本作品作了修改。
+- 🔄 **相同方式共享 (ShareAlike)**：如果您再混合、转换本作品，或基于本作品进行创作，您必须基于与原先许可协议相同的许可协议分发您贡献的作品。
+
+---
+
+## 🤝 贡献指南
+
+感谢所有为这个项目做出贡献的朋友和AI！
+
+**祝您的 2026 跨年夜精彩非凡！** ✨🎆🎉
 
 ---
 
